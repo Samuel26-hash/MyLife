@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="15.8">
+  <meta name="mylife-build" content="15.10">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '15.8';
+      var BUILD = '15.10';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -33,6 +33,40 @@
           }).catch(function () { });
         }, 1200);
       });
+    })();
+  </script>
+  <script>
+    // Netz-Umleitung (V15.10): Sperrt ein Netz (z. B. Schul-WLAN edubs-byod) die eigene Adresse,
+    // gehen alle Server-Anfragen (/api/…) automatisch über eine Ersatz-Adresse von MyLife.
+    (function () {
+      if (!window.fetch || !/^https?:$/.test(location.protocol)) return;
+      var BACKUPS = ['https://mylife-41x.pages.dev', 'https://mylifech.bid'].filter(function (b) { return b !== location.origin; });
+      var orig = window.fetch.bind(window);
+      function pref() { try { return sessionStorage.getItem('ml-api-base') || ''; } catch (e) { return ''; } }
+      function setPref(b) { try { sessionStorage.setItem('ml-api-base', b); } catch (e) { } }
+      function isBlockPage(r) { var ct = (r.headers.get('content-type') || '').toLowerCase(); return r.status !== 404 && ct.indexOf('text/html') >= 0; }
+      function attempt(base, path, init, ms) {
+        var o = Object.assign({}, init || {}), ctrl = null, t = null;
+        if (!o.signal && ms && window.AbortController) { ctrl = new AbortController(); o.signal = ctrl.signal; t = setTimeout(function () { ctrl.abort(); }, ms); }
+        if (base) { o.mode = 'cors'; o.credentials = 'omit'; }
+        return orig(base + path, o).then(function (r) { if (t) clearTimeout(t); if (isBlockPage(r)) throw new Error('blockiert'); return r; }, function (e) { if (t) clearTimeout(t); throw e; });
+      }
+      window.fetch = function (input, init) {
+        var path = typeof input === 'string' ? input : null;
+        if (!path || path.indexOf('/api/') !== 0) return orig(input, init);
+        var order = [pref()].concat([''].concat(BACKUPS).filter(function (b) { return b !== pref(); }));
+        var i = 0, lastErr = null;
+        function next() {
+          if (i >= order.length) return Promise.reject(lastErr || new TypeError('Failed to fetch'));
+          var base = order[i++];
+          // eigene Adresse beim ersten Versuch nicht ewig warten lassen (blockierte Netze antworten oft gar nicht)
+          return attempt(base, path, init, base === '' && order.length > 1 ? 9000 : 20000).then(function (r) { if (base !== pref()) setPref(base); return r; }, function (e) {
+            if (init && init.signal && init.signal.aborted) throw e;   // vom Aufrufer abgebrochen
+            lastErr = e; return next();
+          });
+        }
+        return next();
+      };
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -6183,13 +6217,22 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const key = JSON.stringify(params);
       if (mCache[key] && Date.now() - mCache[key].at < ttl) return mCache[key].data;
       let r = null, j = null;
-      for (let i = 0; i < 2; i++) {   // bei kurzem Aussetzer der Datenquelle einmal neu versuchen
-        if (i) await new Promise(ok => setTimeout(ok, 1500));
-        try { r = await fetch(MARKET_URL + '?' + new URLSearchParams(params), i ? { cache: 'no-store' } : undefined); } catch (e) { r = null; j = { ok: false, error: 'Keine Verbindung zum Server.' }; continue; }
-        if (!(r.headers.get('content-type') || '').includes('json')) { j = { ok: false, error: 'Die Börsen-Datei (functions/api/market.js) ist noch nicht auf Cloudflare.' }; break; }
-        try { j = await r.json(); } catch (e) { j = { ok: false, error: 'Ungültige Antwort vom Server.' }; }
-        if (j.ok || /nicht gefunden|Unbekannte|Kein Symbol/i.test(j.error || '')) break;
+      // Zuerst die eigene Adresse, dann die Ersatz-Adressen (falls ein Netz wie das Schul-WLAN die eine sperrt)
+      let bases = [''].concat(MG_BACKUP.filter(b => b !== location.origin));
+      
+      let blocked = 0;
+      outer: for (const base of bases) {
+        for (let i = 0; i < 2; i++) {   // bei kurzem Aussetzer der Datenquelle einmal neu versuchen
+          if (i) await new Promise(ok => setTimeout(ok, 1200));
+          try { r = await fetch(base + MARKET_URL + '?' + new URLSearchParams(params), i ? { cache: 'no-store' } : undefined); }
+          catch (e) { r = null; blocked++; j = { ok: false, error: 'Keine Verbindung zum MyLife-Server.' }; continue outer; }
+          if (!(r.headers.get('content-type') || '').includes('json')) { blocked++; j = { ok: false, error: r.status === 404 && !base ? 'Die Börsen-Datei (functions/api/market.js) ist noch nicht auf Cloudflare.' : 'Die Verbindung wurde vom Netzwerk umgeleitet oder blockiert.' }; continue outer; }
+          try { j = await r.json(); } catch (e) { j = { ok: false, error: 'Ungültige Antwort vom Server.' }; }
+          if (j.ok || /nicht gefunden|Unbekannte|Kein Symbol/i.test(j.error || '')) break outer;
+        }
+        break;   // Server war erreichbar, hatte aber selbst keine Kurse → andere Adresse bringt nichts
       }
+      if ((!j || !j.ok) && blocked >= bases.length) j = { ok: false, error: 'Dein Netzwerk (z. B. Schul-WLAN) blockiert die Verbindung zum MyLife-Server. Versuche es über deinen Hotspot oder öffne MyLife über mylife-41x.pages.dev.' };
       // Notfall: Krypto-Kurse direkt im Browser holen (Binance / Coinbase), wenn der Server keine liefert
       if ((!j || !j.ok) && (params.action === 'candles' || params.action === 'chart') && mgIsCrypto(params.symbol)) {
         try { j = await mgBrowserCrypto(params); } catch (e) { j = j || { ok: false }; j.error = (j.error || 'Fehler') + ' · Browser-Ersatz: ' + e.message; }
@@ -6197,6 +6240,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (!j || !j.ok) throw new Error((j && j.error) || 'Fehler');
       mCache[key] = { at: Date.now(), data: j }; return j;
     }
+    const MG_BACKUP = [];   // Umleitung übernimmt jetzt die Netz-Umleitung ganz oben
     const mgIsCrypto = s => /^[A-Z0-9]{2,10}-(USD|USDT|EUR|CHF)$/.test(String(s || '').toUpperCase());
     const MG_CNAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', BNB: 'BNB', DOGE: 'Dogecoin', ADA: 'Cardano' };
     async function mgCryptoRows(sym, tf) {
@@ -6501,8 +6545,9 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const form = invFormOpen ? `<div class="${BOX}">
           ${panelHead('plus-circle', 'Position erfassen')}
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="${LBL}">Wertpapier / Symbol</label><input value="${esc(d.symbol)}" list="inv-syms" placeholder="z. B. AAPL, VT, BTC-USD" oninput="invDraft.symbol=this.value.toUpperCase().trim()" autocapitalize="characters" class="${IN}"><datalist id="inv-syms">${currentUser.stocks.list.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+            <div><label class="${LBL}">Wertpapier / Symbol</label><input id="inv-sym" value="${esc(d.symbol)}" placeholder="Name oder Ticker, z. B. Agilent" oninput="invSymInput(this)" autocomplete="off" autocorrect="off" spellcheck="false" class="${IN}"></div>
             <div><label class="${LBL}">Broker</label><select onchange="invDraft.broker=this.value;renderWorkspace()" class="${IN}">${BROKERS.map(b => `<option ${d.broker === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
+            <div id="inv-sug" class="col-span-2 rounded-xl border border-slate-700 bg-slate-950 p-1 space-y-0.5" style="display:none"></div>
             ${d.broker === 'Andere' ? `<div class="col-span-2"><label class="${LBL}">Name des Brokers</label><input value="${esc(d.brokerOther)}" oninput="invDraft.brokerOther=this.value" class="${IN}"></div>` : ''}
             <div><label class="${LBL}">Richtung</label><div class="grid grid-cols-2 gap-1">${segBtn('Long ↑', d.dir === 'long', "invDraft.dir='long';renderWorkspace()")}${segBtn('Short ↓', d.dir === 'short', "invDraft.dir='short';renderWorkspace()")}</div></div>
             <div><label class="${LBL}">Gestartet am</label><input type="date" value="${d.date}" max="${getTodayString()}" onchange="invDraft.date=this.value" class="${IN} px-2"></div>
@@ -6526,7 +6571,12 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     }
     async function fillCurrentPrice() {
       const s = (invDraft.symbol || '').trim(); if (!s) return alert('Gib zuerst das Symbol ein.');
-      try { const q = await marketGet({ action: 'chart', symbol: s, range: '1d' }); invDraft.entry = String(+q.price.toFixed(q.price >= 100 ? 2 : 4)).replace('.', ','); const i = document.getElementById('inv-entry'); if (i) i.value = invDraft.entry; invPreview(); }
+      try {
+        const q = await marketGet({ action: 'chart', symbol: s, range: '1d' });
+        if (q.symbol && q.symbol.toUpperCase() !== s.toUpperCase()) { invDraft.symbol = q.symbol.toUpperCase(); const si = document.getElementById('inv-sym'); if (si) si.value = invDraft.symbol; }
+        invDraft._ok = invDraft.symbol; invDraft.entry = String(+q.price.toFixed(q.price >= 100 ? 2 : 4)).replace('.', ','); const i = document.getElementById('inv-entry'); if (i) i.value = invDraft.entry; invPreview();
+        if (i) { let n = document.getElementById('inv-found'); if (!n) { n = document.createElement('p'); n.id = 'inv-found'; n.className = 'text-[10px] text-emerald-300 mt-1'; i.parentNode.parentNode.appendChild(n); } n.textContent = '✓ ' + (q.name || q.symbol) + (q.symbol && q.symbol.toUpperCase() !== s.toUpperCase() ? ' (' + q.symbol + ')' : '') + ' · ' + fmtNum(q.price, q.price >= 100 ? 2 : 4) + (q.currency ? ' ' + q.currency : ''); }
+      }
       catch (e) { alert(e.message); }
     }
     function savePosition() {
@@ -15434,6 +15484,200 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     })(renderProgressWs);
     // beim Start einmal im Hintergrund aktualisieren
     setTimeout(() => { try { if (currentUser && currentUser.stocks && currentUser.stocks.positions && currentUser.stocks.positions.length) portfolioTotals().catch(() => { }); else invSyncProgress(); } catch (e) { } }, 4000);
+</script>
+
+<script>
+    // ===================== MYLIFE V15.9 – KAUFSIGNAL-SCANNER (Markt & Watchlist) =====================
+    // Prüft alle Werte (Krypto, Aktien, ETFs, Indizes, Rohstoffe, Devisen + Watchlist) mit demselben
+    // Prognose-Modell wie der Live-Trader und zeigt, was im gewählten Zeitraum auf „Kaufen“ steht.
+    const KSC_CLS = [['all', 'Alle'], ['watch', '⭐ Watchlist']].concat(TR_CATS.map(c => [c[0], c[1]]));
+    const KSC_EMO = { crypto: '🪙', stocks: '📈', etf: '🧺', index: '📊', commodity: '🛢️', fx: '💱' };
+    const KSC_SORT = [['chance', 'Höchste Chance'], ['prog', 'Grösste Prognose'], ['past', 'Am stärksten gestiegen']];
+    let kscRes = {}, kscRun = 0, kscDone = 0, kscTotal = 0, kscErr = 0, kscAt = null, kscTimer = null;
+
+    function kscState() {
+      const st = currentUser.stocks;
+      if (!st.scan || typeof st.scan !== 'object') st.scan = {};
+      const S = st.scan;
+      if (!TR_TF.some(x => x[0] === S.tf)) S.tf = '1h';
+      if (!KSC_CLS.some(x => x[0] === S.cls)) S.cls = 'all';
+      if (!KSC_SORT.some(x => x[0] === S.sort)) S.sort = 'chance';
+      if (typeof S.onlyBuy !== 'boolean') S.onlyBuy = true;
+      return S;
+    }
+    function kscClassOf(sym) {
+      const c = TR_CATS.find(c => c[2].includes(sym)); if (c) return c[0];
+      if (/-(USD|EUR|CHF|USDT)$/.test(sym)) return 'crypto';
+      if (/=X$/.test(sym)) return 'fx';
+      if (/=F$/.test(sym)) return 'commodity';
+      if (/^\^/.test(sym)) return 'index';
+      return 'stocks';
+    }
+    function kscWatchSyms() {
+      const T = trState(), a = [].concat(T.watch || [], (currentUser.stocks && currentUser.stocks.list) || []);
+      return [...new Set(a.map(s => String(s).toUpperCase()).filter(Boolean))];
+    }
+    function kscSymbols(cls) {
+      if (cls === 'watch') return kscWatchSyms();
+      if (cls === 'all') return [...new Set(TR_CATS.flatMap(c => c[2]).concat(kscWatchSyms()))];
+      const c = TR_CATS.find(c => c[0] === cls); return c ? c[2].slice() : [];
+    }
+    const kscTtl = tf => ['15m', '1h'].includes(tf) ? 60000 : tf === '4h' ? 180000 : 600000;
+    const kscName = s => TR_NAMES[s] || (trMeta[s] && trMeta[s].name) || s;
+
+    function renderScanner() {
+      const S = kscState(), hz = TR_HZ[S.tf];
+      const chip = (on, fn, l) => `<button onclick="${fn}" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${on ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
+      return `<div class="${BOX}">
+          ${panelHead('trending-up', 'Kaufsignal-Scanner', `<button onclick="kscStart(true)" class="text-[11px] font-bold text-emerald-300 px-2 py-1 rounded-lg border border-emerald-500/40">↻ Neu prüfen</button>`)}
+          <p class="text-[11px] text-slate-400">Was steigt gerade und steht auf <b class="text-emerald-300">Kaufen</b>? Gleiches Modell wie im Live-Trader.</p>
+          <div><p class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Zeitraum</p>
+            <div class="flex gap-1.5 overflow-x-auto pb-1">${TR_TF.map(([k, l]) => chip(S.tf === k, `kscSet('tf','${k}')`, l)).join('')}</div>
+            <p class="text-[10px] text-slate-500 mt-0.5">Kerzen: ${trTfLabel(S.tf)} · Prognose für die nächsten <b class="text-slate-300">${hz[1]}</b>${['1w', '1M', '1y'].includes(S.tf) ? ' · langfristig' : ' · kurzfristig'}</p></div>
+          <div><p class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Anlageklasse</p>
+            <div class="flex gap-1.5 overflow-x-auto pb-1">${KSC_CLS.map(([k, l]) => chip(S.cls === k, `kscSet('cls','${k}')`, l)).join('')}</div></div>
+          <div class="grid grid-cols-2 gap-1">${segBtn('🟢 Nur Kaufen', S.onlyBuy, "kscSet('onlyBuy',true)")}${segBtn('Alle Werte', !S.onlyBuy, "kscSet('onlyBuy',false)")}</div>
+          <div class="flex items-center gap-2"><span class="text-[10px] uppercase tracking-wide text-slate-500 whitespace-nowrap">Sortieren</span>
+            <select onchange="kscSet('sort',this.value)" class="${IN} text-xs">${KSC_SORT.map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <p id="ksc-status" class="text-[10px] text-slate-500"></p>
+          <div id="ksc-list" class="space-y-1.5"><p class="text-xs text-slate-400">prüft …</p></div>
+          <p class="text-[10px] text-slate-500">„Chance ↑“ = wie wahrscheinlich der Kurs in ${hz[1]} höher steht (aus Trend, Schwankung und Langfrist-Rendite). „Treffer“ = wie oft das Modell bei diesem Wert früher richtig lag. Nur Information – keine Anlageberatung.</p>
+        </div>`;
+    }
+    function kscSet(k, v) {
+      const S = kscState(); if (S[k] === v) return;
+      S[k] = v; saveUserData();
+      const box = document.getElementById('ksc-box'); if (box) box.innerHTML = renderScanner();
+      if (window.lucide) try { lucide.createIcons(); } catch (e) { }
+      if (k === 'tf' || k === 'cls') kscStart(false); else kscDraw();
+    }
+    function kscKey(sym, tf) { return sym + ':' + tf; }
+    async function kscOne(sym, tf, run) {
+      const ttl = kscTtl(tf);
+      const drift = await trLongDrift(sym).catch(() => null);
+      const R = await trAnalyzeTf(sym, tf, drift, ttl);
+      // „bisher“: Veränderung über denselben Zeitraum rückwärts
+      let past = null;
+      try {
+        const src = tf === '1y' ? '1M' : tf, c = src === '1M' && drift && drift.months ? drift.months : await trCandles(sym, src, ttl), k = TR_HZ[tf][0];
+        if (c.length > k) past = c[c.length - 1].close / c[c.length - 1 - k].close - 1;
+      } catch (e) { }
+      if (run !== kscRun) return;
+      kscRes[kscKey(sym, tf)] = { sym, tf, R, past, at: Date.now() };
+    }
+    async function kscStart(force) {
+      const S = kscState(), tf = S.tf, syms = kscSymbols(S.cls), run = ++kscRun;
+      clearTimeout(kscTimer);
+      if (force) syms.forEach(s => { delete trModels[s + ':' + tf]; delete kscRes[kscKey(s, tf)]; });
+      kscDone = 0; kscErr = 0; kscTotal = syms.length; kscDraw();
+      if (!syms.length) return;
+      const queue = syms.slice(); let lastDraw = 0;
+      const worker = async () => {
+        while (queue.length && run === kscRun) {
+          const s = queue.shift(), old = kscRes[kscKey(s, tf)];
+          if (!(old && Date.now() - old.at < kscTtl(tf))) {
+            try { await kscOne(s, tf, run); } catch (e) { if (run === kscRun) { kscErr++; kscRes[kscKey(s, tf)] = { sym: s, tf, err: e.message, at: Date.now() }; } }
+          }
+          if (run !== kscRun) return;
+          kscDone++;
+          if (Date.now() - lastDraw > 600 || !queue.length) { lastDraw = Date.now(); kscDraw(); }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      if (run !== kscRun) return;
+      kscAt = new Date(); kscDraw();
+      // kurze Zeiträume automatisch aktuell halten, solange der Tab offen ist
+      if (['15m', '1h'].includes(tf)) kscTimer = setTimeout(() => { if (document.getElementById('ksc-list') && document.visibilityState !== 'hidden') kscStart(false); }, 120000);
+    }
+    function kscDraw() {
+      const el = document.getElementById('ksc-list'), stEl = document.getElementById('ksc-status'); if (!el) return;
+      const S = kscState(), tf = S.tf, syms = kscSymbols(S.cls);
+      const all = syms.map(s => kscRes[kscKey(s, tf)]).filter(Boolean);
+      const ok = all.filter(x => x.R && x.R.M);
+      let rows = S.onlyBuy ? ok.filter(x => x.R.d.act === 'KAUFEN') : ok.slice();
+      const val = x => S.sort === 'prog' ? x.R.M.exp : S.sort === 'past' ? (x.past == null ? -9 : x.past) : x.R.M.pUp;
+      rows.sort((a, b) => val(b) - val(a));
+      const buys = ok.filter(x => x.R.d.act === 'KAUFEN').length;
+      if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal}` : `${kscTotal} Werte geprüft${kscAt ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : ''}`) + ` · ${buys} Kaufsignal${buys === 1 ? '' : 'e'}` + (kscErr ? ` · ${kscErr} ohne Daten` : '');
+      if (!rows.length) {
+        const errs = all.filter(x => x.err);
+        el.innerHTML = kscDone < kscTotal ? `<p class="text-xs text-slate-400">prüft …</p>`
+          : errs.length && !ok.length ? `<p class="text-xs text-rose-300">⚠️ Keine Kursdaten: ${esc(errs[0].err)}</p>`
+          : `<p class="text-xs text-slate-400">Gerade steht in diesem Zeitraum nichts auf „Kaufen“. ${S.onlyBuy ? 'Tippe auf „Alle Werte“, um die besten Kandidaten zu sehen, oder wähle einen anderen Zeitraum.' : ''}</p>`;
+        return;
+      }
+      const pct = (v, d = 1) => v == null ? '–' : (v >= 0 ? '+' : '') + fmtNum(v * 100, d) + ' %';
+      const col = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-300' : 'text-rose-300';
+      el.innerHTML = rows.slice(0, 25).map((x, i) => {
+        const M = x.R.M, d = x.R.d, A = TR_ACT[d.act] || TR_ACT.HALTEN, cls = kscClassOf(x.sym), bt = x.R.bt, chance = Math.round(M.pUp * 100);
+        return `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full text-left p-2.5 rounded-xl border ${A[1]} space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0"><p class="text-sm font-bold text-white truncate"><span class="text-slate-500 text-xs">${i + 1}.</span> ${KSC_EMO[cls] || ''} ${esc(kscName(x.sym))}</p>
+              <p class="text-[10px] text-slate-500 truncate">${esc(x.sym)} · ${trF(M.p)}${trMeta[x.sym] && trMeta[x.sym].currency ? ' ' + esc(trMeta[x.sym].currency) : ''}</p></div>
+            <span class="text-[11px] font-bold ${A[0]} whitespace-nowrap">${d.label}</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${chance >= 57 ? 'bg-emerald-500' : chance <= 43 ? 'bg-rose-500' : 'bg-amber-500'}" style="width:${chance}%"></div></div>
+          <div class="grid grid-cols-3 gap-1 text-[10px]">
+            <div><p class="text-slate-500">Chance ↑</p><p class="font-bold ${chance >= 50 ? 'text-emerald-300' : 'text-rose-300'}">${chance} %</p></div>
+            <div><p class="text-slate-500">Prognose ${esc(TR_HZ[tf][1])}</p><p class="font-bold ${col(M.exp)}">${pct(M.exp)}</p></div>
+            <div><p class="text-slate-500">bisher (${esc(TR_HZ[tf][1])})</p><p class="font-bold ${col(x.past)}">${pct(x.past)}</p></div>
+          </div>
+          ${bt ? `<p class="text-[10px] text-slate-500">Treffer früher: ${fmtNum(bt.hit * 100, 0)} %${bt.hit < 0.52 ? ' – unsicher' : ''} · Ziel ca. ${trF(M.med)} (Spanne ${trF(M.lo)}–${trF(M.hi)})</p>` : `<p class="text-[10px] text-slate-500">Ziel ca. ${trF(M.med)} (Spanne ${trF(M.lo)}–${trF(M.hi)})</p>`}
+        </button>`;
+      }).join('') + (rows.length > 25 ? `<p class="text-[10px] text-slate-500 text-center">… und ${rows.length - 25} weitere</p>` : '');
+    }
+    function kscOpen(sym) {
+      const T = trState(), S = kscState(), c = TR_CATS.find(c => c[2].includes(sym));
+      if (c) T.cat = c[0];
+      T.symbol = sym; T.tf = S.tf; saveUserData();
+      if (typeof setWsTab === 'function') setWsTab('trader'); else { ws.tab = 'trader'; renderWorkspace(); }
+    }
+
+    // ---------- V15.10: Symbol-Suche beim Erfassen einer Position ----------
+    let invSugT = null, invSugQ = '';
+    function invSymInput(el) {
+      const q = el.value.trim(); invDraft.symbol = q.toUpperCase(); invDraft._ok = null;
+      const f = document.getElementById('inv-found'); if (f) f.textContent = '';
+      clearTimeout(invSugT);
+      const box = document.getElementById('inv-sug');
+      if (q.length < 1) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
+      invSugT = setTimeout(() => invSugLoad(q), 350);
+    }
+    async function invSugLoad(q) {
+      invSugQ = q; const box = document.getElementById('inv-sug'); if (!box) return;
+      box.style.display = ''; box.innerHTML = '<p class="text-[10px] text-slate-400 px-1 py-1">sucht …</p>';
+      try {
+        const j = await marketGet({ action: 'search', q }, 600000); if (invSugQ !== q || !document.getElementById('inv-sug')) return;
+        const r = (j.results || []).slice(0, 6);
+        box.innerHTML = r.length ? r.map(x => `<button type="button" onclick="invPickSym('${esc(x.symbol)}','${esc(String(x.name || '').replace(/'/g, ''))}')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 flex items-baseline gap-2">
+            <span class="text-xs font-bold text-white whitespace-nowrap">${esc(x.symbol)}</span><span class="text-[11px] text-slate-300 truncate">${esc(x.name)}</span><span class="ml-auto text-[10px] text-slate-500 whitespace-nowrap">${esc([({ EQUITY: 'Aktie', ETF: 'ETF', CRYPTOCURRENCY: 'Krypto', INDEX: 'Index', FUTURE: 'Rohstoff', CURRENCY: 'Devise', MUTUALFUND: 'Fonds' })[x.type] || x.type, x.exchange].filter(Boolean).join(' · '))}</span></button>`).join('')
+          : '<p class="text-[10px] text-slate-400 px-1 py-1">Nichts gefunden – versuch den Ticker (z. B. „A“ für Agilent).</p>';
+      } catch (e) { if (invSugQ === q) box.innerHTML = `<p class="text-[10px] text-rose-300 px-1 py-1">Suche: ${esc(e.message)}</p>`; }
+    }
+    function invPickSym(sym, name) {
+      invDraft.symbol = sym.toUpperCase(); invDraft._ok = invDraft.symbol; invSugQ = '';
+      const i = document.getElementById('inv-sym'); if (i) i.value = invDraft.symbol;
+      const box = document.getElementById('inv-sug'); if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+      fillCurrentPrice();
+    }
+    // Beim Speichern: Firmennamen automatisch in das richtige Symbol umwandeln
+    savePosition = (function (orig) {
+      return async function () {
+        const d = invDraft;
+        if (d && d.symbol && d._ok !== d.symbol) {
+          try {
+            const q = await marketGet({ action: 'chart', symbol: d.symbol, range: '1d' });
+            if (q.symbol) d.symbol = q.symbol.toUpperCase(); d._ok = d.symbol;
+          } catch (e) {
+            if (/nicht gefunden/i.test(e.message)) return alert('„' + d.symbol + '“ wurde nicht gefunden. Tippe den Namen ein und wähle den Wert aus der Liste darunter.');
+            // keine Verbindung → trotzdem speichern, Kurs kommt später
+          }
+        }
+        return orig.apply(this, arguments);
+      };
+    })(savePosition);
+    renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="ksc-box">${renderScanner()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
+    afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') setTimeout(() => kscStart(false), 50); else { clearTimeout(kscTimer); kscRun++; } return r; }; })(afterInvestRender);
 </script>
 
 <script>
