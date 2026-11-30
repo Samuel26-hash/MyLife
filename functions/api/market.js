@@ -43,7 +43,7 @@ const ALIAS = {
   BRENT: 'BZ=F', OILBRENT: 'BZ=F', UKOIL: 'BZ=F', NATURALGAS: 'NG=F', NATGAS: 'NG=F', GAS: 'NG=F', COPPER: 'HG=F', KUPFER: 'HG=F',
   BITCOIN: 'BTC-USD', ETHEREUM: 'ETH-USD', SOLANA: 'SOL-USD', DOGECOIN: 'DOGE-USD', CARDANO: 'ADA-USD', RIPPLE: 'XRP-USD',
   NESTLE: 'NESN.SW', NOVARTIS: 'NOVN.SW', ROCHE: 'ROG.SW', UBS: 'UBSG.SW', ZURICH: 'ZURN.SW', ABB: 'ABBN.SW', LOGITECH: 'LOGN.SW', SWATCH: 'UHR.SW',
-  APPLE: 'AAPL', MICROSOFT: 'MSFT', NVIDIA: 'NVDA', AMAZON: 'AMZN', GOOGLE: 'GOOGL', ALPHABET: 'GOOGL', TESLA: 'TSLA', NETFLIX: 'NFLX'
+  AGILENT: 'A', AGILENTTECHNOLOGIES: 'A', AGILENTTECHNOLOGY: 'A', APPLE: 'AAPL', MICROSOFT: 'MSFT', NVIDIA: 'NVDA', AMAZON: 'AMZN', GOOGLE: 'GOOGL', ALPHABET: 'GOOGL', TESLA: 'TSLA', NETFLIX: 'NFLX'
 };
 const CRYPTO_CODES = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'AVAX', 'DOT', 'LTC', 'LINK', 'MATIC', 'TRX', 'SHIB', 'PEPE', 'SUI', 'TON'];
 const FX_CODES = ['USD', 'EUR', 'CHF', 'GBP', 'JPY', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK'];
@@ -59,9 +59,32 @@ function resolveSymbol(raw) {
 }
 const cleanSymbol = s => resolveSymbol(s);
 // Unbekannter Name (z. B. „Coca Cola“) → per Suche das passende Symbol finden
-async function searchFirst(q) {
-  const j = await yahoo(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=5&newsCount=0&lang=de-CH`, 3600);
-  const hit = (j.quotes || []).find(x => x.symbol && /EQUITY|ETF|INDEX|CRYPTOCURRENCY|FUTURE|CURRENCY|MUTUALFUND/.test(x.quoteType || ''));
+// Suche: zuerst Yahoo, sonst Twelve Data (findet Firmennamen wie „Agilent Technologies“ → A)
+const TD_SUFFIX = { SIX: '.SW', XSWX: '.SW', XETR: '.DE', FSX: '.F', XFRA: '.F', Euronext: '.PA', LSE: '.L', XLON: '.L', MTA: '.MI', TSX: '.TO', XAMS: '.AS', XPAR: '.PA' };
+const US_EX = /NASDAQ|NYSE|AMEX|BATS|ARCA|OTC|CBOE/i;
+async function searchAll(q, env) {
+  try {
+    const j = await yahoo(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&lang=de-CH`, 3600);
+    const results = (j.quotes || []).filter(x => x.symbol).map(x => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, type: x.quoteType || '', exchange: x.exchDisp || '' }));
+    if (results.length) return { results, source: 'Yahoo' };
+  } catch (e) { }
+  const qs = new URLSearchParams({ symbol: q, outputsize: '12' }); if (env && env.TWELVE_KEY) qs.set('apikey', env.TWELVE_KEY);
+  const r = await fetch('https://api.twelvedata.com/symbol_search?' + qs, { cf: { cacheTtlByStatus: { '200-299': 3600, '400-599': 0 } } });
+  const j = await r.json().catch(() => ({}));
+  if (!Array.isArray(j.data)) throw new Error('Suche nicht erreichbar');
+  const seen = new Set(), results = [];
+  // US-Börsen zuerst (dort sind die meisten Titel am liquidesten)
+  j.data.sort((a, b) => (US_EX.test(b.exchange) ? 1 : 0) - (US_EX.test(a.exchange) ? 1 : 0)).forEach(x => {
+    const suf = US_EX.test(x.exchange || '') ? '' : (TD_SUFFIX[x.mic_code] || TD_SUFFIX[x.exchange] || null);
+    if (suf === null) return;
+    const sym = (x.symbol + suf).toUpperCase(); if (seen.has(sym)) return; seen.add(sym);
+    results.push({ symbol: sym, name: x.instrument_name || x.symbol, type: /ETF/i.test(x.instrument_type) ? 'ETF' : /Stock/i.test(x.instrument_type) ? 'EQUITY' : (x.instrument_type || ''), exchange: x.exchange || '' });
+  });
+  return { results: results.slice(0, 8), source: 'Twelve Data' };
+}
+async function searchFirst(q, env) {
+  const { results } = await searchAll(q, env);
+  const hit = results.find(x => /EQUITY|ETF|INDEX|CRYPTOCURRENCY|FUTURE|CURRENCY|MUTUALFUND/.test(x.type || '')) || results[0];
   return hit ? hit.symbol : null;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -324,13 +347,13 @@ async function withSearch(u, symbol, fn) {
   catch (e) {
     if (!(e instanceof NotFound)) throw e;
     const raw = String(u.searchParams.get('symbol') || '').trim();
-    let alt = null; try { alt = await searchFirst(raw.replace(/[_\-]+/g, ' ')); } catch (x) { }
+    let alt = null; try { alt = await searchFirst(raw.replace(/[_\-]+/g, ' '), u.__env); } catch (x) { }
     if (!alt || alt === symbol) throw e;
     const d = await fn(alt); d.resolvedFrom = raw; return d;
   }
 }
 export async function onRequestGet({ request, env }) {
-  const u = new URL(request.url); const action = u.searchParams.get('action');
+  const u = new URL(request.url); u.__env = env; const action = u.searchParams.get('action');
   try {
     if (action === 'chart') {
       const symbol = cleanSymbol(u.searchParams.get('symbol')); if (!symbol) return json({ ok: false, error: 'Kein Symbol' }, 400);
@@ -345,9 +368,9 @@ export async function onRequestGet({ request, env }) {
     if (action === 'search') {
       const q = String(u.searchParams.get('q') || '').trim().slice(0, 50); if (!q) return json({ ok: true, results: [] });
       try {
-        const j = await yahoo(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&lang=de-CH`, 3600);
-        const results = (j.quotes || []).filter(x => x.symbol).map(x => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, type: x.quoteType || '', exchange: x.exchDisp || '' }));
-        return json({ ok: true, results }, 200, 3600);
+        const { results, source } = await searchAll(q, env);
+        if (!results.length) throw new Error('leer');
+        return json({ ok: true, results, source }, 200, 3600);
       } catch (e) {
         // Ersatz-Suche: bekannte Werte + Krypto
         const Q = q.toUpperCase(), all = Object.values(UNIVERSE).flat();
