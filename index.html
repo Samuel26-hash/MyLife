@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="15.10">
+  <meta name="mylife-build" content="15.11">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '15.10';
+      var BUILD = '15.11';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -15492,7 +15492,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     // Prognose-Modell wie der Live-Trader und zeigt, was im gewählten Zeitraum auf „Kaufen“ steht.
     const KSC_CLS = [['all', 'Alle'], ['watch', '⭐ Watchlist']].concat(TR_CATS.map(c => [c[0], c[1]]));
     const KSC_EMO = { crypto: '🪙', stocks: '📈', etf: '🧺', index: '📊', commodity: '🛢️', fx: '💱' };
-    const KSC_SORT = [['chance', 'Höchste Chance'], ['prog', 'Grösste Prognose'], ['past', 'Am stärksten gestiegen']];
+    const KSC_SORT = [['chance', 'Chance ↓'], ['prog', 'Prognose ↓'], ['past', 'Schon gestiegen ↓']];
     let kscRes = {}, kscRun = 0, kscDone = 0, kscTotal = 0, kscErr = 0, kscAt = null, kscTimer = null;
 
     function kscState() {
@@ -15502,7 +15502,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (!TR_TF.some(x => x[0] === S.tf)) S.tf = '1h';
       if (!KSC_CLS.some(x => x[0] === S.cls)) S.cls = 'all';
       if (!KSC_SORT.some(x => x[0] === S.sort)) S.sort = 'chance';
-      if (typeof S.onlyBuy !== 'boolean') S.onlyBuy = true;
+      if (!['all', 'KAUFEN', 'HALTEN', 'VERKAUFEN'].includes(S.act)) S.act = 'all';
       return S;
     }
     function kscClassOf(sym) {
@@ -15527,21 +15527,17 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
 
     function renderScanner() {
       const S = kscState(), hz = TR_HZ[S.tf];
-      const chip = (on, fn, l) => `<button onclick="${fn}" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${on ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
+      const chip = (on, fn, l, c) => `<button onclick="${fn}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${on ? (c || 'bg-blue-600 text-white') : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
+      const acts = [['all', 'Alle', 'bg-blue-600 text-white'], ['KAUFEN', '🟢 Kaufen', 'bg-emerald-600 text-white'], ['HALTEN', '🟡 Halten', 'bg-amber-500 text-slate-950'], ['VERKAUFEN', '🔴 Verkaufen', 'bg-rose-600 text-white']];
       return `<div class="${BOX}">
-          ${panelHead('trending-up', 'Kaufsignal-Scanner', `<button onclick="kscStart(true)" class="text-[11px] font-bold text-emerald-300 px-2 py-1 rounded-lg border border-emerald-500/40">↻ Neu prüfen</button>`)}
-          <p class="text-[11px] text-slate-400">Was steigt gerade und steht auf <b class="text-emerald-300">Kaufen</b>? Gleiches Modell wie im Live-Trader.</p>
-          <div><p class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Zeitraum</p>
-            <div class="flex gap-1.5 overflow-x-auto pb-1">${TR_TF.map(([k, l]) => chip(S.tf === k, `kscSet('tf','${k}')`, l)).join('')}</div>
-            <p class="text-[10px] text-slate-500 mt-0.5">Kerzen: ${trTfLabel(S.tf)} · Prognose für die nächsten <b class="text-slate-300">${hz[1]}</b>${['1w', '1M', '1y'].includes(S.tf) ? ' · langfristig' : ' · kurzfristig'}</p></div>
-          <div><p class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">Anlageklasse</p>
-            <div class="flex gap-1.5 overflow-x-auto pb-1">${KSC_CLS.map(([k, l]) => chip(S.cls === k, `kscSet('cls','${k}')`, l)).join('')}</div></div>
-          <div class="grid grid-cols-2 gap-1">${segBtn('🟢 Nur Kaufen', S.onlyBuy, "kscSet('onlyBuy',true)")}${segBtn('Alle Werte', !S.onlyBuy, "kscSet('onlyBuy',false)")}</div>
-          <div class="flex items-center gap-2"><span class="text-[10px] uppercase tracking-wide text-slate-500 whitespace-nowrap">Sortieren</span>
-            <select onchange="kscSet('sort',this.value)" class="${IN} text-xs">${KSC_SORT.map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-          <p id="ksc-status" class="text-[10px] text-slate-500"></p>
-          <div id="ksc-list" class="space-y-1.5"><p class="text-xs text-slate-400">prüft …</p></div>
-          <p class="text-[10px] text-slate-500">„Chance ↑“ = wie wahrscheinlich der Kurs in ${hz[1]} höher steht (aus Trend, Schwankung und Langfrist-Rendite). „Treffer“ = wie oft das Modell bei diesem Wert früher richtig lag. Nur Information – keine Anlageberatung.</p>
+          ${panelHead('trending-up', 'Kaufen · Halten · Verkaufen', `<button onclick="kscStart(true)" class="text-[11px] font-bold text-blue-300 px-2 py-1 rounded-lg border border-slate-700">↻</button>`)}
+          <div class="flex gap-1 overflow-x-auto pb-0.5">${TR_TF.map(([k, l]) => chip(S.tf === k, `kscSet('tf','${k}')`, l)).join('')}</div>
+          <div class="flex gap-1 overflow-x-auto pb-0.5">${KSC_CLS.map(([k, l]) => chip(S.cls === k, `kscSet('cls','${k}')`, l)).join('')}</div>
+          <div class="grid grid-cols-4 gap-1">${acts.map(([k, l, c]) => chip(S.act === k, `kscSet('act','${k}')`, l, c)).join('')}</div>
+          <div class="flex items-center justify-between gap-2"><p id="ksc-status" class="text-[10px] text-slate-500"></p>
+            <select onchange="kscSet('sort',this.value)" class="bg-slate-900 border border-slate-800 rounded-lg text-[11px] text-slate-300 px-1.5 py-1">${KSC_SORT.map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div id="ksc-list" class="rounded-xl bg-slate-950/60 overflow-y-auto" style="max-height:60vh;border:1px solid rgba(51,65,85,.6)"><p class="text-xs text-slate-400 p-2">prüft …</p></div>
+          <p class="text-[10px] text-slate-500">Empfehlung für ${trTfLabel(S.tf)}-Kerzen, Blick ${hz[1]} voraus · Zahl = Chance, dass der Kurs steigt · Antippen öffnet den Live-Trader. Keine Anlageberatung.</p>
         </div>`;
     }
     function kscSet(k, v) {
@@ -15594,37 +15590,27 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const S = kscState(), tf = S.tf, syms = kscSymbols(S.cls);
       const all = syms.map(s => kscRes[kscKey(s, tf)]).filter(Boolean);
       const ok = all.filter(x => x.R && x.R.M);
-      let rows = S.onlyBuy ? ok.filter(x => x.R.d.act === 'KAUFEN') : ok.slice();
+      const n = a => ok.filter(x => x.R.d.act === a).length;
+      let rows = S.act === 'all' ? ok.slice() : ok.filter(x => x.R.d.act === S.act);
+      const rank = { KAUFEN: 0, HALTEN: 1, VERKAUFEN: 2 };
       const val = x => S.sort === 'prog' ? x.R.M.exp : S.sort === 'past' ? (x.past == null ? -9 : x.past) : x.R.M.pUp;
-      rows.sort((a, b) => val(b) - val(a));
-      const buys = ok.filter(x => x.R.d.act === 'KAUFEN').length;
-      if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal}` : `${kscTotal} Werte geprüft${kscAt ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : ''}`) + ` · ${buys} Kaufsignal${buys === 1 ? '' : 'e'}` + (kscErr ? ` · ${kscErr} ohne Daten` : '');
+      rows.sort((a, b) => S.act === 'all' && (rank[a.R.d.act] ?? 3) !== (rank[b.R.d.act] ?? 3) ? (rank[a.R.d.act] ?? 3) - (rank[b.R.d.act] ?? 3) : val(b) - val(a));
+      if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal} · ` : '') + `🟢 ${n('KAUFEN')} · 🟡 ${n('HALTEN')} · 🔴 ${n('VERKAUFEN')}` + (kscAt && kscDone >= kscTotal ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') + (kscErr ? ` · ${kscErr} ohne Daten` : '');
       if (!rows.length) {
         const errs = all.filter(x => x.err);
-        el.innerHTML = kscDone < kscTotal ? `<p class="text-xs text-slate-400">prüft …</p>`
-          : errs.length && !ok.length ? `<p class="text-xs text-rose-300">⚠️ Keine Kursdaten: ${esc(errs[0].err)}</p>`
-          : `<p class="text-xs text-slate-400">Gerade steht in diesem Zeitraum nichts auf „Kaufen“. ${S.onlyBuy ? 'Tippe auf „Alle Werte“, um die besten Kandidaten zu sehen, oder wähle einen anderen Zeitraum.' : ''}</p>`;
+        el.innerHTML = `<p class="text-xs p-2 ${errs.length && !ok.length && kscDone >= kscTotal ? 'text-rose-300' : 'text-slate-400'}">${kscDone < kscTotal ? 'prüft …' : errs.length && !ok.length ? '⚠️ Keine Kursdaten: ' + esc(errs[0].err) : 'Keine Werte mit dieser Empfehlung im gewählten Zeitraum.'}</p>`;
         return;
       }
-      const pct = (v, d = 1) => v == null ? '–' : (v >= 0 ? '+' : '') + fmtNum(v * 100, d) + ' %';
-      const col = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-300' : 'text-rose-300';
-      el.innerHTML = rows.slice(0, 25).map((x, i) => {
-        const M = x.R.M, d = x.R.d, A = TR_ACT[d.act] || TR_ACT.HALTEN, cls = kscClassOf(x.sym), bt = x.R.bt, chance = Math.round(M.pUp * 100);
-        return `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full text-left p-2.5 rounded-xl border ${A[1]} space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0"><p class="text-sm font-bold text-white truncate"><span class="text-slate-500 text-xs">${i + 1}.</span> ${KSC_EMO[cls] || ''} ${esc(kscName(x.sym))}</p>
-              <p class="text-[10px] text-slate-500 truncate">${esc(x.sym)} · ${trF(M.p)}${trMeta[x.sym] && trMeta[x.sym].currency ? ' ' + esc(trMeta[x.sym].currency) : ''}</p></div>
-            <span class="text-[11px] font-bold ${A[0]} whitespace-nowrap">${d.label}</span>
-          </div>
-          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${chance >= 57 ? 'bg-emerald-500' : chance <= 43 ? 'bg-rose-500' : 'bg-amber-500'}" style="width:${chance}%"></div></div>
-          <div class="grid grid-cols-3 gap-1 text-[10px]">
-            <div><p class="text-slate-500">Chance ↑</p><p class="font-bold ${chance >= 50 ? 'text-emerald-300' : 'text-rose-300'}">${chance} %</p></div>
-            <div><p class="text-slate-500">Prognose ${esc(TR_HZ[tf][1])}</p><p class="font-bold ${col(M.exp)}">${pct(M.exp)}</p></div>
-            <div><p class="text-slate-500">bisher (${esc(TR_HZ[tf][1])})</p><p class="font-bold ${col(x.past)}">${pct(x.past)}</p></div>
-          </div>
-          ${bt ? `<p class="text-[10px] text-slate-500">Treffer früher: ${fmtNum(bt.hit * 100, 0)} %${bt.hit < 0.52 ? ' – unsicher' : ''} · Ziel ca. ${trF(M.med)} (Spanne ${trF(M.lo)}–${trF(M.hi)})</p>` : `<p class="text-[10px] text-slate-500">Ziel ca. ${trF(M.med)} (Spanne ${trF(M.lo)}–${trF(M.hi)})</p>`}
+      const B = { KAUFEN: ['Kaufen', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'], HALTEN: ['Halten', 'bg-amber-500/15 text-amber-300 border-amber-500/40'], VERKAUFEN: ['Verkaufen', 'bg-rose-500/15 text-rose-300 border-rose-500/40'], NA: ['–', 'text-slate-500 border-slate-700'] };
+      el.innerHTML = rows.map(x => {
+        const M = x.R.M, b = B[x.R.d.act] || B.NA, cls = kscClassOf(x.sym), ch = Math.round(M.pUp * 100);
+        return `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full flex items-center gap-2 px-2.5 py-2 text-left active:bg-slate-800" style="border-bottom:1px solid rgba(51,65,85,.55)">
+          <span class="text-sm">${KSC_EMO[cls] || '•'}</span>
+          <span class="min-w-0 flex-1"><span class="block text-[13px] font-bold text-white truncate">${esc(kscName(x.sym))}</span></span>
+          <span class="text-[10px] text-slate-500 tabular-nums">${ch} %</span>
+          <span class="text-center text-[11px] font-bold py-0.5 rounded-md border ${b[1]}" style="width:78px;flex:none">${b[0]}</span>
         </button>`;
-      }).join('') + (rows.length > 25 ? `<p class="text-[10px] text-slate-500 text-center">… und ${rows.length - 25} weitere</p>` : '');
+      }).join('');
     }
     function kscOpen(sym) {
       const T = trState(), S = kscState(), c = TR_CATS.find(c => c[2].includes(sym));
@@ -15676,6 +15662,47 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         return orig.apply(this, arguments);
       };
     })(savePosition);
+
+    // ---------- V15.11: Investment-Geldziele = Total aus dem Verlauf (alle Trades + offene Positionen) ----------
+    function invGoalTarget(g) {
+      if (g.type === 'money') return g.target;
+      // „Erledigt?“-Ziele wie „Meine ersten 100 CHF verdienen“: Betrag aus dem Titel lesen
+      if (g.type === 'done' && /verdien|gewinn|profit|plus|erste/i.test(g.title || '')) {
+        const m = String(g.title || '').replace(/['’]/g, '').match(/(\d+(?:[.,]\d+)?)\s*(k\b|tausend)?/i);
+        if (m) { const v = pNum(m[1]) * (m[2] ? 1000 : 1); return v > 0 ? v : null; }
+      }
+      return null;
+    }
+    pgGoalState = (function (orig) {
+      return function (mod, g) {
+        const s = orig(mod, g);
+        if (mod !== 'stocks') return s;
+        const T = invGoalTarget(g); if (!T) return s;
+        const today = getTodayString(), cur = Math.round(invProfitNow() * 100) / 100;
+        const pct = Math.max(0, Math.min(1, cur / T));
+        const r = Object.assign({}, s, { cur, pct, auto: cur, fromHist: true, histTarget: T });
+        if (pct >= 1) { r.status = '✅ Erreicht'; r.cls = 'text-emerald-300'; }
+        else if (s.left < 0) { r.status = '❌ Zeit abgelaufen'; r.cls = 'text-rose-300'; }
+        else if (today < g.from) { r.status = s.status; r.cls = s.cls; }
+        else if (cur < 0) { r.status = `📉 Im Minus · noch ${s.left} Tage`; r.cls = 'text-rose-300'; }
+        else if (pct + 0.05 >= s.timePct) { r.status = `👍 Im Plan · noch ${s.left} Tage`; r.cls = 'text-emerald-300'; }
+        else { r.status = `⚠️ Hinter dem Plan · noch ${s.left} Tage`; r.cls = 'text-amber-300'; }
+        return r;
+      };
+    })(pgGoalState);
+    pgGoalCard = (function (orig) {
+      return function (mod, g, showMod) {
+        let h = orig(mod, g, showMod);
+        if (mod !== 'stocks') return h;
+        const s = pgGoalState(mod, g); if (!s.fromHist) return h;
+        const u = g.unit ? ' ' + esc(g.unit) : ' CHF', st = currentUser.stocks || {};
+        const line = `Gewinn/Verlust laut Verlauf: <b class="${s.cur > 0 ? 'text-emerald-300' : s.cur < 0 ? 'text-rose-300' : 'text-white'}">${s.cur >= 0 ? '+' : ''}${fmtNum(s.cur, 2)}</b> von ${fmtNum(s.histTarget, 2)}${u}<span class="block text-[10px] text-slate-500">automatisch: ${(st.closed || []).length} geschlossene Trades${(st.positions || []).length ? ` + ${(st.positions || []).length} offene Position${(st.positions || []).length === 1 ? '' : 'en'}` : ''}</span>`;
+        h = h.replace(/<p class="text-\[11px\] text-slate-300">[\s\S]*?<\/p>/, `<p class="text-[11px] text-slate-300">${line}</p>`);
+        // „Erledigt?“-Knopf ausblenden – wird automatisch erreicht
+        if (g.type === 'done') h = h.replace(/<button onclick="pgToggleGoal\([^)]*\)"[^>]*>[\s\S]*?<\/button>/, s.pct >= 1 ? '<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white">✓</span>' : '');
+        return h;
+      };
+    })(pgGoalCard);
     renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="ksc-box">${renderScanner()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
     afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') setTimeout(() => kscStart(false), 50); else { clearTimeout(kscTimer); kscRun++; } return r; }; })(afterInvestRender);
 </script>
