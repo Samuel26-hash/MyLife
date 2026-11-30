@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="15.11">
+  <meta name="mylife-build" content="15.12">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '15.11';
+      var BUILD = '15.12';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -12412,7 +12412,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         return `<div class="${BOX}"><div class="flex items-center justify-between"><span class="${SUB}">Verlauf (${I.length})</span>${I.length ? `<button onclick="nfStore('ninbox',[]);renderWorkspace()" class="text-[11px] font-semibold text-slate-400">Leeren</button>` : ''}</div>
           ${I.length ? I.map(m => `<button onclick="${m.mod && WS_DEF[m.mod] ? `openWorkspace('${m.mod}','${m.tab}')` : ''}" class="w-full text-left py-2 border-b border-slate-800 last:border-0"><p class="text-xs font-bold text-white">${m.prio >= 8 ? '❗ ' : ''}${esc(m.title)} <span class="font-normal text-slate-500">· ${new Date(m.at).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${m.prio ? ' · P' + m.prio : ''}</span></p><p class="text-[11px] text-slate-400">${esc(m.body)}</p></button>`).join('') : '<p class="text-xs text-slate-500">Noch keine Mitteilungen.</p>'}</div>`;
       }
-      if (tab === 'setup') return renderNotifySetup();
+      if (tab === 'setup') { setTimeout(nfServerStatus, 50); return renderNotifySetup(); }
       if (nfCatSel && NF_GROUPS[nfCatSel]) {
         const off = !!N.catOff[nfCatSel];
         return `<button onclick="nfCatSel=null;renderWorkspace()" class="text-xs font-bold text-blue-300">← Alle Kategorien</button>
@@ -12422,7 +12422,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       return `${nfPermNote()}<div class="grid grid-cols-2 gap-2">${Object.entries(NF_GROUPS).map(([g, name]) => { const keys = Object.keys(NF_RULES).filter(k => NF_RULES[k].g === g), on = keys.filter(k => nfR(k).on).length, off = N.catOff[g]; return `<button onclick="nfCatSel='${g}';renderWorkspace(true)" class="text-left p-3 rounded-2xl bg-slate-900/80 border ${off ? 'border-slate-800 opacity-60' : on ? 'border-emerald-500/40' : 'border-slate-800'}"><span class="block text-sm font-bold text-white">${name}</span><span class="block text-[11px] ${off ? 'text-slate-500' : on ? 'text-emerald-300' : 'text-slate-500'}">${off ? 'Kategorie aus' : `${on} von ${keys.length} an`}</span></button>`; }).join('')}</div>
         <div class="grid grid-cols-2 gap-2"><button onclick="nfShow('Test-Mitteilung ✅','So sehen deine MyLife-Erinnerungen aus.')" class="${v11Btn}">Test in der App</button><button onclick="nfAllOff()" class="${v11Btn}">Alle ausschalten</button></div>`;
     }
-    WS_DEF.notify = { title: 'Benachrichtigungen', icon: 'alarm-clock', tabs: [['cats', 'Kategorien'], ['history', 'Verlauf'], ['setup', 'Push, E-Mail & Android']], render: renderNotifyWs };
+    WS_DEF.notify = { title: 'Benachrichtigungen', icon: 'alarm-clock', tabs: [['cats', 'Kategorien'], ['history', 'Verlauf'], ['setup', 'Push, E-Mail & Einrichtung']], render: renderNotifyWs };
     nfSettingsHTML = function () {
       const N = currentUser.notify, on = Object.keys(NF_RULES).filter(k => nfR(k).on).length;
       return `<div id="set-notify" class="glass rounded-3xl p-5 border border-slate-800 space-y-3" style="scroll-margin-top:7rem;border-top:3px solid #f59e0b"><h3 class="text-lg font-black text-white">🔔 Benachrichtigungen</h3>
@@ -12503,7 +12503,32 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     }
     saveUserData = (function (orig) { return function () { orig(); try { const N = currentUser && currentUser.notify; if (N && N.ch && (N.ch.push || N.ch.email)) nfSyncSoon(); } catch (e) { } }; })(saveUserData);
     setInterval(() => { if (currentUser) nfSyncNow().catch(() => { }); }, 30 * 60000);
-    async function nfTestServer() { const e = document.getElementById('push-msg'); try { await nfSyncNow(); await nfServer('test', { email: currentUser.notify.ch.email ? currentUser.notify.email : '' }); if (e) e.textContent = '✅ Test gesendet – Push sollte gleich kommen' + (currentUser.notify.ch.email ? ', E-Mail in 1–2 Minuten.' : '.'); } catch (x) { if (e) e.textContent = '⚠️ ' + ({ no_fn: 'Server-Funktion fehlt noch (functions/api/push.js).' }[x.message] || x.message); } }
+    async function nfTestServer() {
+      const e = document.getElementById('push-msg'); if (e) e.textContent = 'sendet …';
+      try {
+        await nfSyncNow().catch(() => { });
+        const d = nfDevice(), N = currentUser.notify;
+        const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test', device: d.id, key: d.key, email: N.ch.email ? N.email : '' }) });
+        if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('no_fn');
+        const j = await r.json(), res = j.result || {};
+        const parts = [];
+        if (res.push) parts.push(res.push.ok ? '✅ Push gesendet' : '⚠️ Push: ' + res.push.error);
+        if (res.mail) parts.push(res.mail.ok ? `✅ E-Mail gesendet (${res.mail.via}) – schau auch im Spam-Ordner` : '⚠️ E-Mail: ' + res.mail.error);
+        (j.problems || []).filter(p => !parts.some(x => x.includes(p))).forEach(p => parts.push('ℹ️ ' + p));
+        if (e) e.innerHTML = parts.map(esc).join('<br>') || esc(j.error || 'Keine Antwort');
+      } catch (x) { if (e) e.textContent = '⚠️ ' + ({ no_fn: 'Server-Funktion fehlt noch (functions/api/push.js ist nicht auf Cloudflare).' }[x.message] || x.message); }
+    }
+    async function nfServerStatus() {
+      const el = document.getElementById('nf-status'); if (!el) return;
+      try {
+        const j = await (await fetch('/api/push')).json();
+        const row = (ok, t, fix) => `<p class="text-[11px] ${ok ? 'text-emerald-300' : 'text-amber-300'}">${ok ? '✅' : '⚠️'} ${t}${!ok && fix ? ` <span class="text-slate-400">– ${fix}</span>` : ''}</p>`;
+        el.innerHTML = row(j.kv, 'Speicher (KV) verbunden', 'KV-Bindung MYLIFE fehlt')
+          + row(j.push, 'Push-Schlüssel (VAPID)', 'Schritt 1')
+          + row(!!j.mail, 'E-Mail-Versand' + (j.mail ? ' über ' + (j.mail === 'resend' ? 'Resend' : 'EmailJS') : ''), 'Schritt 2')
+          + row(j.cronSecret && j.cronMinutesAgo != null && j.cronMinutesAgo < 20, 'Zeitplan läuft' + (j.cronMinutesAgo != null ? ` (zuletzt vor ${j.cronMinutesAgo} Min.)` : ''), j.cronSecret ? 'Schritt 4: cron-job.org einrichten' : 'Schritt 3 + 4');
+      } catch (x) { el.innerHTML = '<p class="text-[11px] text-rose-300">⚠️ /api/push antwortet nicht – die Datei functions/api/push.js ist noch nicht auf Cloudflare.</p>'; }
+    }
     async function vapidGenerate() {
       const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
       const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
@@ -12524,16 +12549,28 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           <label class="flex items-center gap-2 text-xs text-slate-300">Per E-Mail ab Priorität <select onchange="currentUser.notify.emailMin=+this.value;saveUserData();renderWorkspace()" class="${IN} text-center" style="width:4rem;padding:.3rem">${Array.from({ length: 10 }, (_, i) => `<option ${N.emailMin === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
           <p class="text-[10px] text-slate-500">Die Priorität stellst du pro Erinnerung unter „Kategorien“ ein (1 = unwichtig, 10 = sehr wichtig).</p></div>
         <button onclick="nfTestServer()" class="w-full ${v11Pri}">📨 Test über den Server senden (Push + E-Mail)</button>
-        <div class="${BOX}">${panelHead('list-checks', 'Anleitung: Android & E-Mail')}<ol class="space-y-3">
-          ${step(1, 'Als App installieren', 'Öffne MyLife in <b>Chrome</b> → Menü <b>⋮</b> oben rechts → <b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b> → bestätigen. MyLife erscheint mit Logo bei deinen Apps und öffnet im Vollbild.')}
+        <div class="${BOX}">${panelHead('list-checks', 'Anleitung: iPhone, Android & E-Mail')}<ol class="space-y-3">
+          ${step(1, 'Als App installieren', '<b>iPhone:</b> MyLife in <b>Safari</b> öffnen → unten <b>Teilen</b> (Quadrat mit Pfeil) → <b>„Zum Home-Bildschirm“</b> → Hinzufügen. Push geht auf dem iPhone <b>nur</b> in dieser installierten App (ab iOS 16.4).<br><b>Android:</b> In <b>Chrome</b> → Menü <b>⋮</b> → <b>„App installieren“</b>. MyLife erscheint mit Logo bei deinen Apps.')}
           ${step(2, 'Push erlauben', 'MyLife über das neue App-Symbol öffnen → hier oben <b>„Push auf diesem Gerät“</b> einschalten → bei der Frage <b>„Zulassen“</b> tippen. Falls du „Blockieren“ gedrückt hast: Android-Einstellungen → Apps → MyLife (bzw. Chrome) → Benachrichtigungen → erlauben.')}
           ${step(3, 'E-Mail hinterlegen', 'Oben bei „E-Mail für wichtige Mitteilungen“ deine Adresse eintragen und den Schalter einschalten.')}
           ${step(4, 'Wichtige Mitteilungen ab Priorität 8', 'Bei „Per E-Mail ab Priorität“ <b>8</b> wählen. Dann unter <b>Kategorien</b> bei den Erinnerungen, die dir wichtig sind (z. B. Prüfung, Stop-Loss), die Priorität auf 8–10 stellen. Ein 📧 zeigt an, dass sie auch per E-Mail kommen.')}
           ${step(5, 'Testen', 'Tippe auf <b>„Test über den Server senden“</b>. Dann die App ganz schliessen und eine Erinnerung 2–3 Minuten in die Zukunft stellen – sie sollte auch bei geschlossener App ankommen. Kommt nichts: Akku-Optimierung für Chrome/MyLife ausschalten (Android-Einstellungen → Akku).')}
         </ol></div>
-        <details class="${BOX}"><summary class="cursor-pointer text-sm font-bold text-white">🔧 Einmalige Einrichtung auf Cloudflare</summary><div class="pt-2 space-y-2 text-[11px] text-slate-300">
-          <p>Damit Mitteilungen auch bei geschlossener App kommen, braucht es den kleinen Server-Teil (Dateien liegen bei: <code>functions/api/push.js</code>, <code>workers/mylife-cron.js</code>, <code>sw.js</code>). Schritte: KV-Namespace <b>MYLIFE_PUSH</b> anlegen und an Pages + Worker binden · Schlüssel unten erzeugen · Secrets setzen · beim Worker einen Cron-Trigger „*/5 * * * *“ anlegen.</p>
-          <button onclick="vapidGenerate()" class="w-full ${v11Btn}">🔑 VAPID-Schlüsselpaar erzeugen</button><div id="vapid-out"></div></div></details>`;
+        <details class="${BOX}" open><summary class="cursor-pointer text-sm font-bold text-white">🔧 Einmalige Einrichtung auf Cloudflare</summary><div class="pt-2 space-y-2 text-[11px] text-slate-300">
+          <div id="nf-status" class="space-y-0.5"><p class="text-[11px] text-slate-400">prüfe Server …</p></div>
+          <p>Alles unter <b>Cloudflare → Workers & Pages → dein Projekt → Settings → Variables and Secrets</b> als <b>Secret</b> eintragen, danach einmal neu deployen.</p>
+          <p class="font-bold text-white">1. Push-Schlüssel</p>
+          <p>Knopf drücken, dann <code>VAPID_PUBLIC_KEY</code> und <code>VAPID_PRIVATE_KEY</code> eintragen.</p>
+          <button onclick="vapidGenerate()" class="w-full ${v11Btn}">🔑 VAPID-Schlüsselpaar erzeugen</button><div id="vapid-out"></div>
+          <p class="font-bold text-white">2. E-Mail</p>
+          <p>Am einfachsten: gratis Konto auf <b>resend.com</b> mit <b>derselben E-Mail</b>, an die du die Mitteilungen willst → API Keys → Key erstellen → als <code>RESEND_API_KEY</code> eintragen. (Ohne eigene Domain schickt Resend nur an die Adresse deines Resend-Kontos – für dich reicht das.)</p>
+          <p>Oder EmailJS (wie beim Login): dort unter <b>Account → Security</b> „Allow EmailJS API for non-browser applications“ einschalten, sonst kommen keine Mails.</p>
+          <p class="font-bold text-white">3. Zeitplan-Passwort</p>
+          <p>Ein langes, zufälliges Wort als <code>CRON_SECRET</code> eintragen (z. B. <code>${esc(nfLoad('nfcron', '') || (function () { const v = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); nfStore('nfcron', v); return v; })())}</code>).</p>
+          <p class="font-bold text-white">4. Alle 5 Minuten auslösen</p>
+          <p>Gratis auf <b>cron-job.org</b>: Konto erstellen → „Create cronjob“ → URL:<br><code class="break-all">${esc(location.origin)}/api/push?action=cron&secret=DEIN_CRON_SECRET</code><br>→ Zeitplan „Every 5 minutes“ → speichern. Ohne diesen Schritt kommen Mitteilungen nur, während MyLife irgendwo offen ist.</p>
+          <p class="font-bold text-white">5. Testen</p><p>Oben „Test über den Server senden“ – die Meldung sagt dir genau, was noch fehlt.</p>
+        </div></details>`;
     }
     // Daten beim Start abgleichen
     showApp = (function (orig) { return function () { orig(); setTimeout(() => { try { renderBell(); nfSyncNow().catch(() => { }); } catch (e) { } }, 3000); }; })(showApp);
@@ -15301,7 +15338,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         dist: [['< −100', x => x < -100], ['−100…−20', x => x >= -100 && x < -20], ['−20…0', x => x >= -20 && x <= 0], ['0…20', x => x > 0 && x <= 20], ['20…100', x => x > 20 && x <= 100], ['> 100', x => x > 100]].map(b => [b[0], rows.filter(r => b[1](r.pnl)).length])
       };
       const T2 = (l, v, c, sub) => `<div class="bg-slate-950 rounded-xl border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400">${l}</p><p class="text-sm font-black ${c || 'text-white'}">${v}</p>${sub ? `<p class="text-[9px] text-slate-500">${sub}</p>` : ''}</div>`;
-      const tradeLine = r => `<div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-800 last:border-0 gap-2"><span class="min-w-0"><span class="block text-white font-bold">${esc(r.sym)} ${r.dir === 'short' ? '↓ Short' : '↑ Long'} <span class="font-normal text-slate-400">${esc(r.broker)}${r.lev > 1 ? ' · ' + r.lev + '×' : ''}</span></span><span class="block text-[10px] text-slate-400">${r.open ? fmtDate(ihDay(r.open)) : '–'}${r.exact && r.open ? ' ' + new Date(r.open).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : ''} → ${r.close ? fmtDate(ihDay(r.close)) : '–'} · ${ihHoldTxt(ihHold(r))}${r.entry ? ` · ${trF(r.entry)} → ${trF(r.exit)}` : ''}</span></span><span class="text-right shrink-0"><b class="${cls(r.pnl)}">${money(r.pnl)}</b>${r.stake ? `<br><span class="text-[10px] text-slate-400">${fmtNum(r.pnl / r.stake * 100, 1)} %</span>` : ''}</span></div>`;
+      const tradeLine = r => `<div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-800 last:border-0 gap-2"><span class="min-w-0"><span class="block text-white font-bold">${esc(r.sym)} ${r.dir === 'short' ? '↓ Short' : '↑ Long'} <span class="font-normal text-slate-400">${esc(r.broker)}${r.lev > 1 ? ' · ' + r.lev + '×' : ''}</span></span><span class="block text-[10px] text-slate-400">${r.open ? fmtDate(ihDay(r.open)) : '–'}${r.exact && r.open ? ' ' + new Date(r.open).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : ''} → ${r.close ? fmtDate(ihDay(r.close)) : '–'} · ${ihHoldTxt(ihHold(r))}${r.entry ? ` · ${trF(r.entry)} → ${trF(r.exit)}` : ''}</span></span><span class="text-right shrink-0"><b class="${cls(r.pnl)}">${money(r.pnl)}</b>${r.stake ? `<br><span class="text-[10px] text-slate-400">${fmtNum(r.pnl / r.stake * 100, 1)} %</span>` : ''}</span><button onclick="ihDelete('${r.src}','${esc(String(r.id))}')" title="Löschen" class="shrink-0 w-7 h-7 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 text-sm">✕</button></div>`;
       const ins = [['🕒 Beste Tageszeit (Einstieg)', ihBest(gH, HOURS, money)], ['📅 Bester Wochentag', ihBest(gW, WD, money)], ['⏳ Beste Haltedauer', ihBest(gB, HB, money)]].filter(x => x[1]);
       return chips + `<div class="${BOX}">${panelHead('activity', `Statistik · ${s.n} Trade${s.n === 1 ? '' : 's'}`)}
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -15334,7 +15371,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           <div class="${BOX}"><span class="${SUB}">📉 Schlechteste Trades</span>${s.worst.length ? s.worst.map(tradeLine).join('') : '<p class="text-[11px] text-slate-500">Noch kein Verlust-Trade.</p>'}</div></div>
         ${src === 'real' ? `<div class="${BOX}"><span class="${SUB}">Verteilung (Anzahl Trades nach CHF)</span><div class="h-36 relative"><canvas id="ih-dist"></canvas></div></div>` : ''}
         ${ihData.accs.map(a => `<div class="${BOX}"><span class="${SUB}">Eigenkapital ${esc(a.name)}</span><div class="h-40 relative"><canvas id="ih-eq-${a.id}"></canvas></div></div>`).join('')}
-        <div class="${BOX}"><span class="${SUB}">Alle Trades (${rows.length})</span><div class="max-h-96 overflow-y-auto pr-1">${rows.slice().reverse().map(tradeLine).join('')}</div>
+        <div class="${BOX}"><div class="flex items-center justify-between"><span class="${SUB}">Alle Trades (${rows.length})</span><span class="text-[10px] text-slate-500">✕ = versehentlichen Eintrag löschen</span></div><div class="max-h-96 overflow-y-auto pr-1">${rows.slice().reverse().map(tradeLine).join('')}</div>
           ${src === 'sim' ? `<button onclick="if(confirm('Spielgeld-Verlauf (nur die Statistik) löschen?')){trState().hist=[];saveUserData();renderWorkspace()}" class="text-[11px] font-semibold text-slate-500">Spielgeld-Verlauf löschen</button>` : ''}</div>
         <p class="text-[10px] text-slate-500">Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft. Keine Anlageberatung.</p>`;
     };
@@ -15493,6 +15530,14 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     const KSC_CLS = [['all', 'Alle'], ['watch', '⭐ Watchlist']].concat(TR_CATS.map(c => [c[0], c[1]]));
     const KSC_EMO = { crypto: '🪙', stocks: '📈', etf: '🧺', index: '📊', commodity: '🛢️', fx: '💱' };
     const KSC_SORT = [['chance', 'Chance ↓'], ['prog', 'Prognose ↓'], ['past', 'Schon gestiegen ↓']];
+    const KSC_EXTRA = {
+      crypto: ['AVAX-USD', 'DOT-USD', 'LINK-USD', 'LTC-USD', 'TRX-USD'],
+      stocks: ['GOOGL', 'AMD', 'NFLX', 'AVGO', 'PLTR', 'JPM', 'V', 'KO', 'PEP', 'DIS', 'ORCL', 'ADBE', 'COIN', 'A', 'ABBN.SW', 'ZURN.SW', 'LOGN.SW', 'ASML.AS', 'MC.PA'],
+      etf: ['VOO', 'IWM', 'EEM', 'SMH', 'ARKK', 'XLE'],
+      fx: ['GBPUSD=X', 'AUDUSD=X', 'USDCAD=X', 'EURGBP=X']
+    };
+    const KSC_NAMES = { 'AVAX-USD': 'Avalanche', 'DOT-USD': 'Polkadot', 'LINK-USD': 'Chainlink', 'LTC-USD': 'Litecoin', 'TRX-USD': 'Tron', GOOGL: 'Alphabet (Google)', AMD: 'AMD', NFLX: 'Netflix', AVGO: 'Broadcom', PLTR: 'Palantir', JPM: 'JPMorgan', V: 'Visa', KO: 'Coca-Cola', PEP: 'PepsiCo', DIS: 'Disney', ORCL: 'Oracle', ADBE: 'Adobe', COIN: 'Coinbase', A: 'Agilent Technologies', 'ABBN.SW': 'ABB', 'ZURN.SW': 'Zurich Insurance', 'LOGN.SW': 'Logitech', 'ASML.AS': 'ASML', 'MC.PA': 'LVMH', VOO: 'Vanguard S&P 500', IWM: 'Russell 2000 ETF', EEM: 'Schwellenländer ETF', SMH: 'Halbleiter ETF', ARKK: 'ARK Innovation', XLE: 'Energie ETF', 'GBPUSD=X': 'GBP/USD', 'AUDUSD=X': 'AUD/USD', 'USDCAD=X': 'USD/CAD', 'EURGBP=X': 'EUR/GBP' };
+    let kscPage = 1;
     let kscRes = {}, kscRun = 0, kscDone = 0, kscTotal = 0, kscErr = 0, kscAt = null, kscTimer = null;
 
     function kscState() {
@@ -15502,11 +15547,12 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (!TR_TF.some(x => x[0] === S.tf)) S.tf = '1h';
       if (!KSC_CLS.some(x => x[0] === S.cls)) S.cls = 'all';
       if (!KSC_SORT.some(x => x[0] === S.sort)) S.sort = 'chance';
-      if (!['all', 'KAUFEN', 'HALTEN', 'VERKAUFEN'].includes(S.act)) S.act = 'all';
+      if (!['all', 'up', 'KAUFEN', 'HALTEN', 'VERKAUFEN'].includes(S.act)) S.act = 'up';
       return S;
     }
     function kscClassOf(sym) {
       const c = TR_CATS.find(c => c[2].includes(sym)); if (c) return c[0];
+      for (const k in KSC_EXTRA) if (KSC_EXTRA[k].includes(sym)) return k;
       if (/-(USD|EUR|CHF|USDT)$/.test(sym)) return 'crypto';
       if (/=X$/.test(sym)) return 'fx';
       if (/=F$/.test(sym)) return 'commodity';
@@ -15519,30 +15565,31 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     }
     function kscSymbols(cls) {
       if (cls === 'watch') return kscWatchSyms();
-      if (cls === 'all') return [...new Set(TR_CATS.flatMap(c => c[2]).concat(kscWatchSyms()))];
-      const c = TR_CATS.find(c => c[0] === cls); return c ? c[2].slice() : [];
+      if (cls === 'all') return [...new Set(TR_CATS.flatMap(c => c[2].concat(KSC_EXTRA[c[0]] || [])).concat(kscWatchSyms()))];
+      const c = TR_CATS.find(c => c[0] === cls); return c ? [...new Set(c[2].concat(KSC_EXTRA[cls] || []))] : [];
     }
     const kscTtl = tf => ['15m', '1h'].includes(tf) ? 60000 : tf === '4h' ? 180000 : 600000;
-    const kscName = s => TR_NAMES[s] || (trMeta[s] && trMeta[s].name) || s;
+    const kscName = s => TR_NAMES[s] || KSC_NAMES[s] || (trMeta[s] && trMeta[s].name) || s;
 
     function renderScanner() {
       const S = kscState(), hz = TR_HZ[S.tf];
       const chip = (on, fn, l, c) => `<button onclick="${fn}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${on ? (c || 'bg-blue-600 text-white') : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
-      const acts = [['all', 'Alle', 'bg-blue-600 text-white'], ['KAUFEN', '🟢 Kaufen', 'bg-emerald-600 text-white'], ['HALTEN', '🟡 Halten', 'bg-amber-500 text-slate-950'], ['VERKAUFEN', '🔴 Verkaufen', 'bg-rose-600 text-white']];
+      const acts = [['up', '📈 Gestiegen', 'bg-emerald-600 text-white'], ['all', 'Alle', 'bg-blue-600 text-white'], ['KAUFEN', '🟢 Kaufen', 'bg-emerald-600 text-white'], ['HALTEN', '🟡 Halten', 'bg-amber-500 text-slate-950'], ['VERKAUFEN', '🔴 Verkaufen', 'bg-rose-600 text-white']];
       return `<div class="${BOX}">
           ${panelHead('trending-up', 'Kaufen · Halten · Verkaufen', `<button onclick="kscStart(true)" class="text-[11px] font-bold text-blue-300 px-2 py-1 rounded-lg border border-slate-700">↻</button>`)}
           <div class="flex gap-1 overflow-x-auto pb-0.5">${TR_TF.map(([k, l]) => chip(S.tf === k, `kscSet('tf','${k}')`, l)).join('')}</div>
           <div class="flex gap-1 overflow-x-auto pb-0.5">${KSC_CLS.map(([k, l]) => chip(S.cls === k, `kscSet('cls','${k}')`, l)).join('')}</div>
-          <div class="grid grid-cols-4 gap-1">${acts.map(([k, l, c]) => chip(S.act === k, `kscSet('act','${k}')`, l, c)).join('')}</div>
+          <div class="flex gap-1 overflow-x-auto pb-0.5">${acts.map(([k, l, c]) => chip(S.act === k, `kscSet('act','${k}')`, l, c)).join('')}</div>
           <div class="flex items-center justify-between gap-2"><p id="ksc-status" class="text-[10px] text-slate-500"></p>
             <select onchange="kscSet('sort',this.value)" class="bg-slate-900 border border-slate-800 rounded-lg text-[11px] text-slate-300 px-1.5 py-1">${KSC_SORT.map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div id="ksc-list" class="rounded-xl bg-slate-950/60 overflow-y-auto" style="max-height:60vh;border:1px solid rgba(51,65,85,.6)"><p class="text-xs text-slate-400 p-2">prüft …</p></div>
-          <p class="text-[10px] text-slate-500">Empfehlung für ${trTfLabel(S.tf)}-Kerzen, Blick ${hz[1]} voraus · Zahl = Chance, dass der Kurs steigt · Antippen öffnet den Live-Trader. Keine Anlageberatung.</p>
+          <div id="ksc-pages" class="flex items-center justify-center gap-1"></div>
+          <p class="text-[10px] text-slate-500">${S.act === 'up' ? `Alle Werte, die in den letzten <b>${esc(kscPerLabel(S.tf))}</b> gestiegen sind – oben die sichersten (hohe Chance, gute Trefferquote, wenig Absturz-Risiko), unten die riskanteren.` : `Empfehlung für ${trTfLabel(S.tf)}-Kerzen, Blick ${hz[1]} voraus · Zahl = Chance, dass der Kurs steigt.`} Antippen öffnet den Live-Trader. Keine Anlageberatung.</p>
         </div>`;
     }
     function kscSet(k, v) {
       const S = kscState(); if (S[k] === v) return;
-      S[k] = v; saveUserData();
+      S[k] = v; kscPage = 1; saveUserData();
       const box = document.getElementById('ksc-box'); if (box) box.innerHTML = renderScanner();
       if (window.lucide) try { lucide.createIcons(); } catch (e) { }
       if (k === 'tf' || k === 'cls') kscStart(false); else kscDraw();
@@ -15553,13 +15600,15 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const drift = await trLongDrift(sym).catch(() => null);
       const R = await trAnalyzeTf(sym, tf, drift, ttl);
       // „bisher“: Veränderung über denselben Zeitraum rückwärts
-      let past = null;
+      let past = null, pastP = null;
       try {
         const src = tf === '1y' ? '1M' : tf, c = src === '1M' && drift && drift.months ? drift.months : await trCandles(sym, src, ttl), k = TR_HZ[tf][0];
         if (c.length > k) past = c[c.length - 1].close / c[c.length - 1 - k].close - 1;
+        const m = tf === '1y' ? 12 : 1;   // „letzte 15 Min / 1 h / 24 h / Woche / Monat / Jahr“
+        if (c.length > m) pastP = c[c.length - 1].close / c[c.length - 1 - m].close - 1;
       } catch (e) { }
       if (run !== kscRun) return;
-      kscRes[kscKey(sym, tf)] = { sym, tf, R, past, at: Date.now() };
+      kscRes[kscKey(sym, tf)] = { sym, tf, R, past, pastP, at: Date.now() };
     }
     async function kscStart(force) {
       const S = kscState(), tf = S.tf, syms = kscSymbols(S.cls), run = ++kscRun;
@@ -15591,18 +15640,37 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const all = syms.map(s => kscRes[kscKey(s, tf)]).filter(Boolean);
       const ok = all.filter(x => x.R && x.R.M);
       const n = a => ok.filter(x => x.R.d.act === a).length;
-      let rows = S.act === 'all' ? ok.slice() : ok.filter(x => x.R.d.act === S.act);
+      let rows = S.act === 'all' ? ok.slice() : S.act === 'up' ? ok.filter(x => x.pastP != null && x.pastP > 0) : ok.filter(x => x.R.d.act === S.act);
+      kscSafety(ok);
       const rank = { KAUFEN: 0, HALTEN: 1, VERKAUFEN: 2 };
-      const val = x => S.sort === 'prog' ? x.R.M.exp : S.sort === 'past' ? (x.past == null ? -9 : x.past) : x.R.M.pUp;
-      rows.sort((a, b) => S.act === 'all' && (rank[a.R.d.act] ?? 3) !== (rank[b.R.d.act] ?? 3) ? (rank[a.R.d.act] ?? 3) - (rank[b.R.d.act] ?? 3) : val(b) - val(a));
-      if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal} · ` : '') + `🟢 ${n('KAUFEN')} · 🟡 ${n('HALTEN')} · 🔴 ${n('VERKAUFEN')}` + (kscAt && kscDone >= kscTotal ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') + (kscErr ? ` · ${kscErr} ohne Daten` : '');
+      const val = x => S.sort === 'prog' ? x.R.M.exp : S.sort === 'past' ? (x.pastP == null ? -9 : x.pastP) : x.R.M.pUp;
+      if (S.act === 'up') rows.sort((a, b) => S.sort === 'past' ? b.pastP - a.pastP : (b.tier - a.tier) || (b.safe - a.safe));
+      else rows.sort((a, b) => S.act === 'all' && (rank[a.R.d.act] ?? 3) !== (rank[b.R.d.act] ?? 3) ? (rank[a.R.d.act] ?? 3) - (rank[b.R.d.act] ?? 3) : val(b) - val(a));
+      const nUp = ok.filter(x => x.pastP > 0).length;
+      if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal} · ` : '') + `📈 ${nUp} gestiegen · 🟢 ${n('KAUFEN')} · 🟡 ${n('HALTEN')} · 🔴 ${n('VERKAUFEN')}` + (kscAt && kscDone >= kscTotal ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') + (kscErr ? ` · ${kscErr} ohne Daten` : '');
+      const pg = document.getElementById('ksc-pages'), PER = 20, pages = Math.max(1, Math.ceil(rows.length / PER));
+      if (kscPage > pages) kscPage = pages;
+      if (pg) pg.innerHTML = pages > 1 ? `<button onclick="kscGo(${kscPage - 1})" ${kscPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-30">‹</button>` + Array.from({ length: pages }, (_, i) => `<button onclick="kscGo(${i + 1})" class="min-w-[2rem] px-2 py-1 rounded-lg text-xs font-bold ${kscPage === i + 1 ? 'bg-blue-600 text-white' : 'bg-slate-900 border border-slate-800 text-slate-400'}">${i + 1}</button>`).join('') + `<button onclick="kscGo(${kscPage + 1})" ${kscPage >= pages ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-30">›</button>` : '';
+      const first = (kscPage - 1) * PER;
       if (!rows.length) {
         const errs = all.filter(x => x.err);
-        el.innerHTML = `<p class="text-xs p-2 ${errs.length && !ok.length && kscDone >= kscTotal ? 'text-rose-300' : 'text-slate-400'}">${kscDone < kscTotal ? 'prüft …' : errs.length && !ok.length ? '⚠️ Keine Kursdaten: ' + esc(errs[0].err) : 'Keine Werte mit dieser Empfehlung im gewählten Zeitraum.'}</p>`;
+        el.innerHTML = `<p class="text-xs p-2 ${errs.length && !ok.length && kscDone >= kscTotal ? 'text-rose-300' : 'text-slate-400'}">${kscDone < kscTotal ? 'prüft …' : errs.length && !ok.length ? '⚠️ Keine Kursdaten: ' + esc(errs[0].err) : S.act === 'up' ? 'In diesem Zeitraum ist gerade nichts gestiegen.' : 'Keine Werte mit dieser Empfehlung im gewählten Zeitraum.'}</p>`;
         return;
       }
+      rows = rows.slice(first, first + PER);
       const B = { KAUFEN: ['Kaufen', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'], HALTEN: ['Halten', 'bg-amber-500/15 text-amber-300 border-amber-500/40'], VERKAUFEN: ['Verkaufen', 'bg-rose-500/15 text-rose-300 border-rose-500/40'], NA: ['–', 'text-slate-500 border-slate-700'] };
+      const SF = { 3: ['🛡️ Sicher', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40', 'Sicherer'], 2: ['⚖️ Mittel', 'bg-amber-500/15 text-amber-300 border-amber-500/40', 'Mittel'], 1: ['⚠️ Riskant', 'bg-rose-500/15 text-rose-300 border-rose-500/40', 'Riskanter'] };
+      let lastTier = null;
       el.innerHTML = rows.map(x => {
+        if (S.act === 'up') {
+          const t = SF[x.tier], head = S.sort !== 'past' && x.tier !== lastTier ? `<p class="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500" style="border-bottom:1px solid rgba(51,65,85,.55)">${t[2]}</p>` : '';
+          lastTier = x.tier;
+          return head + `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full flex items-center gap-2 px-2.5 py-2 text-left active:bg-slate-800" style="border-bottom:1px solid rgba(51,65,85,.55)">
+            <span class="text-sm">${KSC_EMO[kscClassOf(x.sym)] || '•'}</span>
+            <span class="min-w-0 flex-1"><span class="block text-[13px] font-bold text-white truncate">${esc(kscName(x.sym))}</span></span>
+            <span class="text-[12px] font-bold text-emerald-300 tabular-nums">+${fmtNum(x.pastP * 100, Math.abs(x.pastP) < 0.01 ? 2 : 1)} %</span>
+            <span class="text-center text-[10px] font-bold py-0.5 rounded-md border ${t[1]}" style="width:78px;flex:none">${t[0]}</span></button>`;
+        }
         const M = x.R.M, b = B[x.R.d.act] || B.NA, cls = kscClassOf(x.sym), ch = Math.round(M.pUp * 100);
         return `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full flex items-center gap-2 px-2.5 py-2 text-left active:bg-slate-800" style="border-bottom:1px solid rgba(51,65,85,.55)">
           <span class="text-sm">${KSC_EMO[cls] || '•'}</span>
@@ -15612,6 +15680,19 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         </button>`;
       }).join('');
     }
+
+    // Sicherheit: Chance ↑ (55 %), Trefferquote früher (25 %), wenig Absturz-Risiko im Vergleich (20 %)
+    function kscSafety(list) {
+      const risks = list.map(x => Math.max(0, -(x.R.M.loR || 0))).sort((a, b) => a - b);
+      const rankOf = v => risks.length > 1 ? risks.findIndex(r => r >= v) / (risks.length - 1) : 0.5;
+      list.forEach(x => {
+        const hit = x.R.bt ? x.R.bt.hit : 0.5, risk = rankOf(Math.max(0, -(x.R.M.loR || 0)));
+        x.safe = 0.55 * x.R.M.pUp + 0.25 * hit + 0.2 * (1 - risk);
+        x.tier = x.safe >= 0.6 && x.R.M.exp > 0 ? 3 : x.safe >= 0.5 ? 2 : 1;
+      });
+    }
+    function kscGo(p) { kscPage = Math.max(1, p); kscDraw(); const l = document.getElementById('ksc-list'); if (l) l.scrollTop = 0; }
+    const kscPerLabel = tf => ({ '15m': '15 Minuten', '1h': '1 Stunde', '4h': '4 Stunden', '1d': '24 Stunden', '1w': 'Woche', '1M': 'Monat', '1y': '12 Monate' })[tf] || tf;
     function kscOpen(sym) {
       const T = trState(), S = kscState(), c = TR_CATS.find(c => c[2].includes(sym));
       if (c) T.cat = c[0];
@@ -15703,6 +15784,39 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         return h;
       };
     })(pgGoalCard);
+
+    // ---------- V15.12: Einträge im Investment-Verlauf löschen ----------
+    function ihDelete(src, id) {
+      if (src === 'sim') {
+        const T = currentUser.trader || {}, i = (T.hist || []).findIndex(h => String(h.id) === id); if (i < 0) return;
+        const h = T.hist[i];
+        if (!confirm(`Spielgeld-Trade ${h.sym} (${(h.pnl > 0 ? '+' : '') + fmtNum(h.pnl, 2)}) löschen? Der Gewinn/Verlust wird vom Spielgeld-Konto wieder abgezogen.`)) return;
+        T.hist.splice(i, 1); T.realized = Math.round(((T.realized || 0) - (+h.pnl || 0)) * 100) / 100;
+      } else {
+        const C = (currentUser.stocks && currentUser.stocks.closed) || [], i = C.findIndex(p => String(p.id) === id); if (i < 0) return;
+        const p = C[i];
+        if (!confirm(`Trade ${p.symbol} vom ${p.closedAt ? fmtDate(p.closedAt) : '–'} (${fmtCHF(+p.realized || 0, true)}) aus dem Verlauf löschen? Gewinn/Verlust und Ziele werden neu berechnet.`)) return;
+        C.splice(i, 1);
+      }
+      saveUserData(); renderWorkspace();
+    }
+    function ihDeleteBal(accId, date) {
+      const a = ((currentUser.invAccounts || {}).list || []).find(x => String(x.id) === accId); if (!a) return;
+      if (!confirm(`Kontostand vom ${fmtDate(date)} bei ${a.name} löschen?`)) return;
+      a.hist = (a.hist || []).filter(h => h.date !== date); saveUserData(); renderWorkspace();
+    }
+    renderInvHistory = (function (orig) {
+      return function () {
+        let h = orig();
+        if (ihSrc !== 'real') return h;
+        const accs = ((currentUser.invAccounts || {}).list || []).filter(a => (a.hist || []).length);
+        if (!accs.length) return h;
+        return h + accs.map(a => `<details class="${BOX}"><summary class="cursor-pointer text-xs font-bold text-white">📒 Gespeicherte Kontostände · ${esc(a.name)} (${a.hist.length})</summary>
+          <div class="pt-2 max-h-72 overflow-y-auto">${a.hist.slice().reverse().map(x => `<div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-800 last:border-0">
+            <span class="text-slate-300">${fmtDate(x.date)}</span><span class="ml-auto font-bold text-white">${fmtCHF(x.equity)}</span>
+            <button onclick="ihDeleteBal('${esc(String(a.id))}','${x.date}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10">✕</button></div>`).join('')}</div></details>`).join('');
+      };
+    })(renderInvHistory);
     renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="ksc-box">${renderScanner()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
     afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') setTimeout(() => kscStart(false), 50); else { clearTimeout(kscTimer); kscRun++; } return r; }; })(afterInvestRender);
 </script>
