@@ -395,8 +395,9 @@ export async function onRequestGet({ request, env }) {
       return json({ ok: true, cat, items }, 200, 120);
     }
     if (action === 'movers') {
-      const id = ['day_gainers', 'day_losers', 'most_actives'].includes(u.searchParams.get('type')) ? u.searchParams.get('type') : 'day_gainers';
-      const j = await yahoo(`https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=15`, 300);
+      const id = ['day_gainers', 'day_losers', 'most_actives', 'all_cryptocurrencies_us', 'small_cap_gainers'].includes(u.searchParams.get('type')) ? u.searchParams.get('type') : 'day_gainers';
+      const count = Math.max(5, Math.min(100, parseInt(u.searchParams.get('count') || '15', 10) || 15));   // V16.4: bis 100 Werte
+      const j = await yahoo(`https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=${count}`, 300);
       const quotes = ((((j.finance || {}).result || [])[0] || {}).quotes || []);
       const items = quotes.map(q => ({ symbol: q.symbol, name: q.shortName || q.longName || q.symbol, price: q.regularMarketPrice, currency: q.currency || '', dayChangePct: q.regularMarketChangePercent, type: q.quoteType || '' }));
       return json({ ok: true, type: id, items }, 200, 300);

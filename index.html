@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.3">
+  <meta name="mylife-build" content="16.4">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.3';
+      var BUILD = '16.4';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -15702,7 +15702,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           if (Date.now() - lastDraw > 600 || !queue.length) { lastDraw = Date.now(); kscDraw(); }
         }
       };
-      await Promise.all([worker(), worker(), worker(), worker()]);
+      await Promise.all([worker(), worker(), worker(), worker(), worker(), worker(), worker(), worker()]);
       if (run !== kscRun) return;
       kscAt = new Date(); kscDraw();
       // kurze Zeiträume automatisch aktuell halten, solange der Tab offen ist
@@ -16680,6 +16680,236 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         els.forEach(el => { el.textContent = `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; el.className = 'sleep-left text-4xl font-black tabular-nums text-center py-1 ' + (inSleep ? 'text-rose-300' : left <= 3600 ? 'text-amber-300' : 'text-white'); });
       };
     })(updateClocks);
+
+
+    // =====================================================================
+    //  MYLIFE V16.4 – Scanner über ALLE steigenden Werte (beste Einstiege oben)
+    //  · Trade-Plan: Einstieg nach Rücksetzer, Stop, wann raus · keine S/R-Linien im Chart
+    // =====================================================================
+    // Chart wieder ohne Unterstützung/Widerstand-Linien (nur Positionen wie vorher)
+    trDrawLines = (function () {
+      return function () {
+        if (!trSeries) return;
+        trLines.forEach(l => { try { trSeries.removePriceLine(l); } catch (e) { } });
+        const T = trState();
+        trLines = T.positions.filter(p => p.sym === T.symbol).map(p => trSeries.createPriceLine({ price: p.entry, color: p.side === 'long' ? '#10b981' : '#f43f5e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: p.side === 'long' ? 'Long' : 'Short' }));
+      };
+    })();
+
+
+    // ---------- Computer: alle Kacheln mit exakt gleichen Abständen (oben/unten = links/rechts) ----------
+    (function () {
+      const st = document.createElement('style');
+      st.textContent = `@media (min-width:768px){
+        #dashboard-grid.v15-mason{grid-auto-rows:1px!important;row-gap:0!important;grid-auto-flow:row dense}
+        #dashboard-grid.v15-mason > .dash-card{margin-bottom:0!important}}`;
+      document.head.appendChild(st);
+    })();
+    v15Mason = function () {
+      try { mlCapCards(); } catch (e) { }
+      const g = document.getElementById('dashboard-grid'); if (!g) return;
+      const on = window.innerWidth >= 768; g.classList.toggle('v15-mason', on);
+      const gap = on ? (parseFloat(getComputedStyle(g).columnGap) || 20) : 0;
+      g.querySelectorAll(':scope > .dash-card').forEach(c => {
+        if (!on) { c.style.gridRowEnd = ''; return; }
+        const h = c.getBoundingClientRect().height; c.style.gridRowEnd = 'span ' + Math.max(1, Math.round(h + gap));
+      });
+    };
+
+    // ---------- Trade-Plan (Long) ----------
+    // ready = Rücksetzer vorbei, grüne Kerze → jetzt rein · pull = Rücksetzer läuft → auf grüne Kerze warten
+    // wait = steigt ohne Pause → auf rote Rücksetzer-Kerze warten · late = kaum Luft bis Widerstand / überhitzt · no = kein Aufwärtstrend
+    const PLAN_ST = {
+      ready: ['🟢', 'Jetzt einsteigen', 'text-emerald-300', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40', 4],
+      pull: ['🟡', 'Rücksetzer läuft', 'text-amber-300', 'bg-amber-500/15 text-amber-300 border-amber-500/40', 3],
+      wait: ['🟡', 'Auf Rücksetzer warten', 'text-amber-300', 'bg-amber-500/15 text-amber-300 border-amber-500/40', 2],
+      late: ['🟠', 'Spät – wenig Luft', 'text-orange-300', 'bg-orange-500/15 text-orange-300 border-orange-500/40', 1],
+      exit: ['🔴', 'Raus – dreht nach unten', 'text-rose-300', 'bg-rose-500/15 text-rose-300 border-rose-500/40', 0],
+      no: ['🔴', 'Kein Aufwärtstrend', 'text-rose-300', 'bg-rose-500/15 text-rose-300 border-rose-500/40', 0]
+    };
+    function srPlan(c, A) {
+      const n = c.length, cl = c.map(x => x.close), e9a = trEma(cl, 9), e21a = trEma(cl, 21), e9 = e9a[n - 1], e21 = e21a[n - 1], atr = A.atr, p = A.p;
+      const last = c[n - 1], prev = c[n - 2], red = x => x.close < x.open;
+      const recent = c.slice(-5, -1), hadPull = recent.some(red) || red(last);
+      const pullLow = Math.min(...c.slice(-5).map(x => x.low));
+      const lastGreen = last.close > last.open && last.close > prev.close;
+      const crash = red(last) && (last.open - last.close) > 1.5 * atr;
+      const broke = p < e21 && e9 < e21;
+      const up = A.trend === 'up' || (e9 > e21 && p > e21);
+      const roomAtr = A.newHigh ? 3 : A.dRes;
+      let st;
+      if (crash && e9 > e21) st = 'exit';
+      else if (!up || broke) st = 'no';
+      else if (A.hot || (!A.newHigh && A.dRes < 0.8)) st = 'late';
+      else if (hadPull && lastGreen && pullLow >= e21 - 0.3 * atr) st = 'ready';
+      else if (red(last)) st = 'pull';
+      else st = 'wait';
+      const entry = st === 'ready' || st === 'late' ? p : st === 'pull' ? Math.max(last.high, prev.high) : Math.max(e9, pullLow);
+      const stop = Math.min(pullLow, e21) - 0.25 * atr;
+      const target = A.newHigh ? Math.max(p, entry) + 2 * atr : A.res;
+      const rr = entry > stop ? (target - entry) / (entry - stop) : 0;
+      const nextRes = A.newHigh ? null : A.res;
+      const how = {
+        ready: `Der Kurs hat kurz zurückgesetzt (rote Kerze) und die letzte Kerze schliesst wieder grün. Jetzt bei ca. ${trF(entry)} rein, Stop direkt setzen.`,
+        pull: `Gerade läuft eine rote Rücksetzer-Kerze – noch nicht rein. Kaufen, sobald eine Kerze grün über ${trF(entry)} schliesst.`,
+        wait: `Steigt ohne Pause. Nicht hinterherspringen – warte auf eine rote Rücksetzer-Kerze Richtung ${trF(entry)} (9er-Linie) und dann auf die nächste grüne.`,
+        late: A.hot ? `Ist schon stark gestiegen (RSI ${fmtNum(A.rsi, 0)}). Neu einsteigen lohnt kaum – lieber den nächsten Rücksetzer abwarten.` : `Nur noch ${srP(A.resPct)} bis zum Widerstand ${trF(A.res)}. Dort dreht es oft – zu wenig Platz für einen neuen Trade.`,
+        exit: `Grosse rote Kerze (mehr als 1,5× die normale Bewegung). Wer drin ist: raus oder Stop sofort nachziehen.`,
+        no: broke ? `Liegt unter der 21er-Linie – der Aufwärtstrend ist gebrochen. Nicht kaufen.` : `Kein klarer Aufwärtstrend auf diesem Zeitraum.`
+      }[st];
+      const outRules = [
+        nextRes ? `Ziel: Widerstand ${trF(nextRes)} (${srP(nextRes / p - 1)}) – dort Gewinn mitnehmen oder Stop eng nachziehen` : `Kein Widerstand darüber (neues Hoch) – Stop laufend unter die letzte Rücksetzer-Kerze nachziehen`,
+        `Raus, wenn eine Kerze unter der blauen Linie (ca. ${trF(e21)}) schliesst`,
+        `Raus, wenn eine rote Kerze grösser als ca. ${srP(1.5 * atr / p).replace('+', '')} kommt (harter Absturz)`
+      ];
+      const score = PLAN_ST[st][4] * 10 + Math.min(roomAtr, 4) * 1.5 + Math.max(0, Math.min(rr, 4)) + Math.max(0, Math.min(A.chgK * 100, 3)) * 0.3;
+      return { st, entry, stop, target, rr, how, outRules, score, e9, e21, pullLow, roomAtr };
+    }
+    srAnalyze = (function (orig) { return function (c, tf) { const A = orig(c, tf); if (A) { try { A.plan = srPlan(c, A); } catch (e) { } } return A; }; })(srAnalyze);
+    const planChip = (P, w) => { const s = PLAN_ST[P.st]; return `<span class="text-center text-[10px] font-bold py-0.5 px-1 rounded-md border ${s[3]}" style="${w ? 'width:' + w + 'px;' : ''}flex:none">${s[0]} ${s[1]}</span>`; };
+    function planBox(P, A, cur) {
+      if (!P) return '';
+      const s = PLAN_ST[P.st], risk = P.stop / P.entry - 1, gain = P.target / P.entry - 1;
+      return `<div class="p-3 rounded-2xl border border-slate-700 bg-slate-950/70 space-y-1.5">
+        <p class="text-xs font-black text-white">📋 Trade-Plan (Long) · <span class="${s[2]}">${s[0]} ${s[1]}</span></p>
+        <p class="text-[11px] text-slate-200">${esc(P.how)}</p>
+        <div class="grid grid-cols-3 gap-2">
+          <div><p class="text-[10px] text-slate-400">${P.st === 'ready' ? 'Einstieg jetzt' : 'Einstieg ab'}</p><p class="text-xs font-bold tabular-nums text-white">${trF(P.entry)}</p></div>
+          <div><p class="text-[10px] text-slate-400">Stop (${srP(risk)})</p><p class="text-xs font-bold tabular-nums text-rose-300">${trF(P.stop)}</p></div>
+          <div><p class="text-[10px] text-slate-400">Ziel (${srP(gain)})</p><p class="text-xs font-bold tabular-nums text-emerald-300">${trF(P.target)}</p></div></div>
+        <p class="text-[11px] text-slate-300">Chance/Risiko <b class="${P.rr >= 2 ? 'text-emerald-300' : P.rr >= 1 ? 'text-amber-300' : 'text-rose-300'}">1 : ${fmtNum(P.rr, 1)}</b>${P.rr < 1.5 ? ' – lohnt sich eher nicht' : P.rr >= 2 ? ' – gut' : ''}</p>
+        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-500 pt-1">Wann raus?</p>
+        ${P.outRules.map(r => `<p class="text-[11px] text-slate-300">• ${esc(r)}</p>`).join('')}
+        <details class="pt-1"><summary class="text-[11px] font-bold text-blue-300 cursor-pointer">❓ So findest du es selbst im Chart</summary>
+          <div class="space-y-1 pt-1.5 text-[11px] text-slate-300">
+            <p><b class="text-white">1. Trend prüfen:</b> Steigt die blaue 20er-Linie und liegen die Kerzen darüber? Nur dann Long. Liegen sie darunter → Finger weg.</p>
+            <p><b class="text-white">2. Nicht hinterherspringen:</b> Nach mehreren grünen Kerzen kommt fast immer eine kleine rote (Rücksetzer). Auf die warten.</p>
+            <p><b class="text-white">3. Einstieg:</b> Der Rücksetzer bleibt über der blauen Linie bzw. über dem letzten Tief, und danach schliesst eine Kerze wieder <b class="text-emerald-300">grün</b> → jetzt rein.</p>
+            <p><b class="text-white">4. Stop sofort setzen:</b> knapp unter das Tief der Rücksetzer-Kerze. Bei Capital.com beim Eröffnen „Stop-Loss“ eintragen – dann schliesst es automatisch.</p>
+            <p><b class="text-white">5. Widerstand finden:</b> Schau nach links im Chart: Wo hat der Kurs früher gedreht (Hochs, wo es wieder runterging)? Diese Höhe ist der Widerstand – dort Gewinn mitnehmen oder Stop eng nachziehen. Mehrere Hochs auf gleicher Höhe = starker Widerstand.</p>
+            <p><b class="text-white">6. Raus:</b> eine Kerze schliesst unter der blauen Linie, oder eine rote Kerze ist viel grösser als die anderen (harter Absturz), oder der Widerstand ist erreicht.</p>
+            <p><b class="text-white">7. Regel:</b> Nur rein, wenn bis zum Ziel mindestens doppelt so viel Platz ist wie bis zum Stop (Chance/Risiko 1 : 2).</p></div></details></div>`;
+    }
+    // Trade-Plan in der Empfehlung im Live-Trader
+    trShowRec = (function (orig) {
+      return function () {
+        orig();
+        const T = trState(), el = document.getElementById('tr-rec'), R = trModels[T.symbol + ':' + T.tf], A = R && R.d && R.d.sr;
+        if (!el || !A || !A.plan) return;
+        const box = el.firstElementChild; if (!box) return;
+        // doppelte Einstieg/Stop/Ziel-Angaben weg – der Trade-Plan ist die eine Quelle
+        [...box.children].forEach(x => { if ((x.matches('.grid.grid-cols-3')) || (x.tagName === 'P' && /^💰/.test(x.textContent.trim()))) x.remove(); });
+        box.insertAdjacentHTML('beforeend', planBox(A.plan, A, (trMeta[T.symbol] || {}).currency || ''));
+      };
+    })(trShowRec);
+    // Plan-Zeile in „Meine verfolgten Werte“ + Meldungen bei Einstieg / Raus
+    trRenderWatch = (function (orig) {
+      return async function (force) {
+        await orig(force); const T = trState();
+        for (const s of T.watch) {
+          const box = document.getElementById(trWid(s)), r = trWatchRes[s]; if (!box || !r) continue;
+          const main = r.tf[T.tf] || r.tf[srOpts().sigTfs[0]], P = main && main.d && main.d.sr && main.d.sr.plan; if (!P) continue;
+          box.insertAdjacentHTML('beforeend', `<div class="flex items-center gap-2 pt-1 flex-wrap">${planChip(P)}<span class="text-[10px] text-slate-400 tabular-nums">Einstieg ${trF(P.entry)} · Stop ${trF(P.stop)} · Ziel ${trF(P.target)}</span></div>`);
+          planNotify(s, main.tf, P);
+        }
+      };
+    })(trRenderWatch);
+    function planNotify(sym, tf, P) {
+      const T = trState(); T.planSt = T.planSt || {};
+      const k = sym + ':' + tf, prev = T.planSt[k]; if (prev === P.st) return;
+      T.planSt[k] = P.st; saveUserData();
+      if (!T.notify || !prev) return;
+      if (P.st === 'ready') nfShow(`🟢 ${trLabel(sym)} (${trTfLabel(tf)}): Einstieg jetzt`, `Rücksetzer vorbei, grüne Kerze. Einstieg ${trF(P.entry)} · Stop ${trF(P.stop)} · Ziel ${trF(P.target)}.`, 'stocks', 'trader');
+      else if (P.st === 'exit' || (P.st === 'no' && ['ready', 'pull', 'wait', 'late'].includes(prev))) nfShow(`🔴 ${trLabel(sym)} (${trTfLabel(tf)}): raus prüfen`, P.how, 'stocks', 'trader');
+      else if (P.st === 'late' && ['ready', 'pull', 'wait'].includes(prev)) nfShow(`🟠 ${trLabel(sym)} (${trTfLabel(tf)}): Widerstand nah`, P.how + ' Stop nachziehen oder Gewinn mitnehmen.', 'stocks', 'trader');
+    }
+
+    // ---------- Grosses Universum: viele Werte + was heute bei Yahoo steigt / gehandelt wird ----------
+    const KSC_MORE = {
+      crypto: ['SHIB-USD', 'MATIC-USD', 'ATOM-USD', 'NEAR-USD', 'XLM-USD', 'BCH-USD', 'ETC-USD', 'APT-USD', 'ARB-USD', 'OP-USD', 'SUI-USD', 'PEPE24478-USD', 'HBAR-USD', 'ICP-USD', 'FIL-USD', 'INJ-USD', 'RNDR-USD', 'AAVE-USD', 'UNI7083-USD', 'TON11419-USD'],
+      stocks: ['BRK-B', 'LLY', 'UNH', 'XOM', 'MA', 'JNJ', 'PG', 'HD', 'COST', 'ABBV', 'MRK', 'CVX', 'WMT', 'BAC', 'CRM', 'TMO', 'MCD', 'CSCO', 'ACN', 'ABT', 'INTC', 'QCOM', 'TXN', 'IBM', 'AMAT', 'MU', 'NOW', 'UBER', 'SHOP', 'PYPL', 'SQ', 'SNOW', 'NKE', 'SBUX', 'BA', 'GE', 'CAT', 'GS', 'MS', 'PFE', 'T', 'VZ', 'SMCI', 'ARM', 'MSTR', 'HOOD', 'RIVN', 'LCID', 'SOFI', 'RBLX', 'ABNB', 'CRWD', 'PANW', 'NET', 'DDOG', 'SPOT', 'BABA', 'NIO', 'TSM', 'SONY', 'SIKA.SW', 'CFR.SW', 'LONN.SW', 'GIVN.SW', 'SREN.SW', 'ALC.SW', 'HOLN.SW', 'SCMN.SW', 'SLHN.SW', 'PGHN.SW', 'SIE.DE', 'ALV.DE', 'BMW.DE', 'MBG.DE', 'VOW3.DE', 'BAS.DE', 'DTE.DE', 'ADS.DE', 'RHM.DE', 'AIR.PA', 'OR.PA', 'TTE.PA', 'NOVO-B.CO', 'SHEL.L', 'AZN.L', 'HSBA.L'],
+      etf: ['DIA', 'XLK', 'XLF', 'XLV', 'SOXX', 'TQQQ', 'SQQQ', 'IBIT', 'SLV', 'USO', 'TLT', 'HYG', 'VNQ', 'EWZ', 'FXI', 'EWJ', 'INDA', 'URA', 'TAN', 'KWEB'],
+      commodity: ['ZC=F', 'ZW=F', 'ZS=F', 'KC=F', 'CC=F', 'SB=F', 'PA=F', 'LE=F', 'HO=F', 'RB=F'],
+      index: ['^RUT', '^VIX', '^HSI', '^FCHI', '^AEX', '^IBEX', '^BVSP', '^KS11', '^AXJO'],
+      fx: ['USDJPY=X', 'AUDCHF=X', 'CHFJPY=X', 'NZDUSD=X', 'EURJPY=X', 'GBPJPY=X', 'USDCNY=X', 'USDTRY=X', 'USDMXN=X']
+    };
+    Object.keys(KSC_MORE).forEach(k => { KSC_EXTRA[k] = [...new Set((KSC_EXTRA[k] || []).concat(KSC_MORE[k]))]; });
+    let kscMovers = { at: 0, syms: [], names: {} };
+    async function kscLoadMovers() {
+      if (Date.now() - kscMovers.at < 600000 && kscMovers.syms.length) return;
+      const types = [['day_gainers', 100], ['most_actives', 100], ['small_cap_gainers', 50], ['all_cryptocurrencies_us', 60]], syms = [], names = {};
+      await Promise.all(types.map(async ([t, n]) => {
+        try { const j = await marketGet({ action: 'movers', type: t, count: n }, 300000); (j.items || []).forEach(x => { if (x.symbol) { syms.push(x.symbol); if (x.name) names[x.symbol] = x.name; } }); } catch (e) { }
+      }));
+      kscMovers = { at: Date.now(), syms: [...new Set(syms)], names };
+      Object.assign(KSC_NAMES, names);
+    }
+    kscSymbols = (function (orig) {
+      return function (cls) {
+        const a = orig(cls);
+        if (cls === 'all') return [...new Set(a.concat(kscMovers.syms))];
+        if (cls === 'stocks') return [...new Set(a.concat(kscMovers.syms.filter(s => kscClassOf(s) === 'stocks')))];
+        if (cls === 'crypto') return [...new Set(a.concat(kscMovers.syms.filter(s => kscClassOf(s) === 'crypto')))];
+        return a;
+      };
+    })(kscSymbols);
+    kscStart = (function (orig) {
+      return async function (force) {
+        const S = kscState();
+        if (['all', 'stocks', 'crypto'].includes(S.cls)) { const st = document.getElementById('ksc-status'); if (st && !kscMovers.syms.length) st.textContent = 'lädt alle Werte, die heute steigen …'; await kscLoadMovers(); }
+        return orig(force);
+      };
+    })(kscStart);
+    // Schneller prüfen: für kurze Zeiträume braucht es den 10-Jahres-Trend nicht (1 Abfrage statt 2 pro Wert)
+    kscOne = async function (sym, tf, run) {
+      const ttl = kscTtl(tf), short = ['15m', '1h', '4h', '1d'].includes(tf);
+      const drift = short ? null : await trLongDrift(sym).catch(() => null);
+      const R = await trAnalyzeTf(sym, tf, drift, ttl);
+      let past = null, pastP = null;
+      try {
+        const src = tf === '1y' ? '1M' : tf, c = src === '1M' && drift && drift.months ? drift.months : await trCandles(sym, src, ttl), k = TR_HZ[tf][0];
+        if (c.length > k) past = c[c.length - 1].close / c[c.length - 1 - k].close - 1;
+        const m = tf === '1y' ? 12 : (SR_LOOK[tf] || [1])[0];   // „steigt“ = über die letzte Stunde (15 Min) / letzte 4 h (1 h) / letzte Woche (24 h) …
+        if (c.length > m) pastP = c[c.length - 1].close / c[c.length - 1 - m].close - 1;
+      } catch (e) { }
+      if (run !== kscRun) return;
+      kscRes[kscKey(sym, tf)] = { sym, tf, R, past, pastP, at: Date.now() };
+    };
+    function kscFollow(sym, ev) {
+      if (ev) ev.stopPropagation();
+      const T = trState(); if (!T.watch.includes(sym)) T.watch.push(sym); saveUserData();
+      try { nfToast('Im Live-Trader', `${kscName(sym)} wird jetzt verfolgt – mit Ampel und Trade-Plan.`, 'stocks', 'trader'); } catch (e) { }
+      kscDraw();
+    }
+    // „Gestiegen“-Liste: sortiert nach Einstiegs-Qualität (beste oben), mit Plan und ＋ Live-Trader
+    kscDraw = (function (orig) {
+      return function () {
+        const S = kscState(); if (S.act !== 'up') return orig();
+        const el = document.getElementById('ksc-list'), stEl = document.getElementById('ksc-status'); if (!el) return;
+        const tf = S.tf, syms = kscSymbols(S.cls), all = syms.map(s => kscRes[kscKey(s, tf)]).filter(Boolean);
+        const ok = all.filter(x => x.R && x.R.d && x.R.d.sr && x.R.d.sr.plan);
+        const rows = ok.filter(x => x.pastP != null && x.pastP > 0).sort((a, b) => b.R.d.sr.plan.score - a.R.d.sr.plan.score);
+        const cnt = st => rows.filter(x => x.R.d.sr.plan.st === st).length, W = trState().watch;
+        if (stEl) stEl.textContent = (kscDone < kscTotal ? `prüft … ${kscDone}/${kscTotal} · ` : `${kscTotal} Werte geprüft · `) + `📈 ${rows.length} steigen · 🟢 ${cnt('ready')} jetzt rein · 🟡 ${cnt('pull') + cnt('wait')} warten` + (kscAt && kscDone >= kscTotal ? ' · ' + kscAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '');
+        const pg = document.getElementById('ksc-pages'), PER = 20, pages = Math.max(1, Math.ceil(rows.length / PER));
+        if (kscPage > pages) kscPage = pages;
+        if (pg) pg.innerHTML = pages > 1 ? `<button onclick="kscGo(${kscPage - 1})" ${kscPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-30">‹</button>` + Array.from({ length: pages }, (_, i) => `<button onclick="kscGo(${i + 1})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${kscPage === i + 1 ? 'bg-blue-600 text-white' : 'bg-slate-900 border border-slate-800 text-slate-300'}">${i + 1}</button>`).join('') + `<button onclick="kscGo(${kscPage + 1})" ${kscPage >= pages ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-30">›</button>` : '';
+        if (!rows.length) { el.innerHTML = `<p class="text-xs p-2 text-slate-400">${kscDone < kscTotal ? 'prüft …' : 'In diesem Zeitraum steigt gerade nichts.'}</p>`; return; }
+        const first = (kscPage - 1) * PER; let lastSt = null;
+        const HEAD = { ready: '🟢 Jetzt gut zum Einsteigen', pull: '🟡 Rücksetzer läuft – gleich bereit', wait: '🟡 Steigt – auf Rücksetzer warten', late: '🟠 Spät – wenig Luft nach oben', exit: '🔴 Dreht gerade nach unten', no: '🔴 Steigt kurz, aber kein Trend' };
+        el.innerHTML = rows.slice(first, first + PER).map((x, i) => {
+          const P = x.R.d.sr.plan, rank = first + i + 1, head = P.st !== lastSt ? `<p class="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500" style="border-bottom:1px solid rgba(51,65,85,.55)">${HEAD[P.st]}</p>` : '';
+          lastSt = P.st; const fol = W.includes(x.sym);
+          return head + `<div onclick="kscOpen('${esc(x.sym)}')" class="px-2.5 py-2 active:bg-slate-800 cursor-pointer" style="border-bottom:1px solid rgba(51,65,85,.55)">
+            <div class="flex items-center gap-2"><span class="text-[10px] text-slate-500 tabular-nums" style="width:1.4rem;flex:none">${rank}.</span>
+              <span class="text-sm" style="flex:none">${KSC_EMO[kscClassOf(x.sym)] || '•'}</span>
+              <span class="min-w-0 flex-1 text-[13px] font-bold text-white truncate">${esc(kscName(x.sym))}</span>
+              <span class="text-[12px] font-bold text-emerald-300 tabular-nums" style="flex:none">+${fmtNum(x.pastP * 100, Math.abs(x.pastP) < 0.01 ? 2 : 1)} %</span>
+              <button onclick="kscFollow('${esc(x.sym)}',event)" class="text-[10px] font-bold px-2 py-1 rounded-lg ${fol ? 'bg-amber-500 text-slate-950' : 'bg-blue-600 text-white'}" style="flex:none">${fol ? '★' : '＋ Trader'}</button></div>
+            <div class="flex items-center gap-2 pt-1 pl-6 flex-wrap">${planChip(P)}<span class="text-[10px] text-slate-400 tabular-nums">Einstieg ${trF(P.entry)} · Stop ${trF(P.stop)} · Ziel ${trF(P.target)} · 1:${fmtNum(P.rr, 1)}</span></div></div>`;
+        }).join('');
+      };
+    })(kscDraw);
 
 </script>
 
