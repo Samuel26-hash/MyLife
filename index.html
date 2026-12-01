@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.0">
+  <meta name="mylife-build" content="16.1">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.0';
+      var BUILD = '16.1';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -46,15 +46,43 @@
         setTimeout(function () {
           fetch(location.pathname + '?build=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
             var m = t.match(/name="mylife-build" content="([^"]+)"/);
-            if (!m || m[1] === BUILD || sessionStorage.getItem('ml-build') === m[1]) return;
+            if (!m) return mlStale('blocked');   // Netz liefert eine Sperrseite statt MyLife
+            if (m[1] === BUILD) return;
+            if (sessionStorage.getItem('ml-build') === m[1]) return mlStale('update', m[1]);
             sessionStorage.setItem('ml-build', m[1]);
             var jobs = [];
             if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
             if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (x) { return x.update().catch(function () { }); })); }));
             Promise.all(jobs).then(function () { location.reload(); }, function () { location.reload(); });
-          }).catch(function () { });
+          }).catch(function () { if (navigator.onLine !== false) mlStale('blocked'); });
         }, 1200);
       });
+      // V16.1: Hinweis, wenn nur die gespeicherte (alte) Version angezeigt wird
+      function mlStale(kind, ver) {
+        if (document.getElementById('ml-stale')) return;
+        var alt = /pages\.dev$/.test(location.hostname) ? 'https://mylifech.bid' : 'https://mylife-41x.pages.dev';
+        var bar = document.createElement('div'); bar.id = 'ml-stale';
+        bar.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:9999;padding:12px 14px;border-radius:16px;background:rgba(120,53,15,.97);border:1px solid rgba(251,191,36,.55);color:#fef3c7;font:600 13px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center';
+        var txt = kind === 'update' ? 'Eine neue MyLife-Version (' + ver + ') ist da.' : 'Du siehst eine <b>gespeicherte, alte Version</b> – dieses Netz (z. B. Schul-WLAN) sperrt ' + location.hostname + '.';
+        var btn = kind === 'update' ? 'Jetzt laden' : 'Aktuelle Version öffnen';
+        bar.innerHTML = '<span style="flex:1">⚠️ ' + txt + '</span><button id="ml-stale-go" style="flex:none;background:#f59e0b;color:#1c1917;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12px">' + btn + '</button><button id="ml-stale-x" aria-label="Schliessen" style="flex:none;background:transparent;border:0;color:#fde68a;font-size:18px;padding:0 4px">✕</button>';
+        document.body.appendChild(bar);
+        document.getElementById('ml-stale-x').onclick = function () { bar.remove(); };
+        document.getElementById('ml-stale-go').onclick = function () {
+          if (kind === 'update') {
+            sessionStorage.removeItem('ml-build');
+            var j = []; if (window.caches) j.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+            Promise.all(j).then(function () { location.reload(); }, function () { location.reload(); });
+          } else location.href = alt + '/?von=' + encodeURIComponent(location.hostname);
+        };
+        if (kind === 'blocked') {
+          // Prüfen, ob die Ersatz-Adresse in diesem Netz erreichbar ist
+          fetch(alt + '/favicon-32.png?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }).then(function () { }, function () {
+            var b = document.getElementById('ml-stale-go'); if (b) b.remove();
+            var sp = bar.querySelector('span'); if (sp) sp.innerHTML += ' Auch die Ersatz-Adresse ist hier gesperrt – nutze deinen <b>Hotspot</b>.';
+          });
+        }
+      }
     })();
   </script>
   <script>

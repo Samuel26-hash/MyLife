@@ -1,7 +1,7 @@
-// MyLife Service Worker – V16.0
+// MyLife Service Worker – V16.1
 // Wichtig: Die Seite (index.html) wird IMMER zuerst frisch aus dem Internet geladen.
 // Nur wenn du offline bist, kommt die gespeicherte Version. So sind Updates sofort sichtbar.
-const CACHE = 'mylife-v16-0';
+const CACHE = 'mylife-v16-1';
 const CORE = ['./', './index.html', './favicon.ico', './favicon-32.png', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -25,6 +25,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;              // fremde Seiten (APIs, Wetter …) nie anfassen
   if (url.pathname.startsWith('/api/')) return;            // Server-Funktionen nie zwischenspeichern
+  if (url.searchParams.has('build')) return;              // Versions-Prüfung: immer echt aus dem Netz (zeigt, ob das Netz MyLife sperrt)
   const isPage = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html') || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
   if (isPage) {
     // Netzwerk zuerst → immer die neueste Version
