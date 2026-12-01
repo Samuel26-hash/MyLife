@@ -3,18 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
-  <title>MYLife – Personal Dashboard & Growth</title>
+  <title>MyLife – Dein persönliches Life-Dashboard</title>
+  <meta name="description" content="MyLife ist dein persönliches Life-Dashboard: Schule, Fussball, Fitness, Ernährung, Investment, Ziele und Gewohnheiten an einem Ort planen, tracken und analysieren. Kostenlos im Browser und als App.">
+  <meta name="application-name" content="MyLife">
+  <meta name="author" content="Lenny Luvuezo">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://mylifech.bid/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyLife">
+  <meta property="og:title" content="MyLife – Dein persönliches Life-Dashboard">
+  <meta property="og:description" content="Schule, Sport, Ernährung, Investment und Ziele an einem Ort – planen, tracken, Fortschritt sehen.">
+  <meta property="og:url" content="https://mylifech.bid/">
+  <meta property="og:image" content="https://mylifech.bid/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="de_CH">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyLife – Dein persönliches Life-Dashboard">
+  <meta name="twitter:description" content="Schule, Sport, Ernährung, Investment und Ziele an einem Ort.">
+  <meta name="twitter:image" content="https://mylifech.bid/og-image.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+    {"@type":"Organization","@id":"https://mylifech.bid/#org","name":"MyLife","url":"https://mylifech.bid/","logo":{"@type":"ImageObject","url":"https://mylifech.bid/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","name":"Lenny Luvuezo"}},
+    {"@type":"WebSite","@id":"https://mylifech.bid/#website","name":"MyLife","alternateName":["MyLife Dashboard","MyLife CH"],"url":"https://mylifech.bid/","inLanguage":"de-CH","publisher":{"@id":"https://mylifech.bid/#org"}},
+    {"@type":"WebApplication","name":"MyLife","url":"https://mylifech.bid/","applicationCategory":"LifestyleApplication","operatingSystem":"Web, iOS, Android","image":"https://mylifech.bid/icon-512.png","offers":{"@type":"Offer","price":"0","priceCurrency":"CHF"},"author":{"@id":"https://mylifech.bid/#org"}}]}</script>
   <meta name="theme-color" content="#020617">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="15.13">
+  <meta name="mylife-build" content="16.0">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '15.13';
+      var BUILD = '16.0';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -73,6 +95,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="mask-icon" href="favicon-32.png" color="#2563eb">
@@ -12441,9 +12465,15 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     //  PUSH & E-MAIL über Cloudflare (functions/api/push.js + Cron-Worker)
     // =====================================================================
     function nfDevice() { let d = null; try { d = JSON.parse(localStorage.getItem('mylife_pushdev') || 'null'); } catch (e) { } if (!d) { const r = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); d = { id: r(), key: r() }; try { localStorage.setItem('mylife_pushdev', JSON.stringify(d)); } catch (e) { } } return d; }
+    // Gemeinsamer Schlüssel für alle Geräte dieses Kontos (wird mit den Kontodaten synchronisiert)
+    function nfUserKey() {
+      const N = currentUser && currentUser.notify; if (!N) return undefined;
+      if (!N.ukey) { const a = new Uint8Array(24); crypto.getRandomValues(a); N.ukey = 'u' + Array.from(a, x => x.toString(16).padStart(2, '0')).join(''); try { saveUserData(); } catch (e) { } }
+      return N.ukey;
+    }
     async function nfServer(action, data) {
       const d = nfDevice();
-      const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, device: d.id, key: d.key }, data || {})) });
+      const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, device: d.id, key: d.key, ukey: nfUserKey() }, data || {})) });
       if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('no_fn');
       const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Fehler'); return j;
     }
@@ -15756,7 +15786,10 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     // ---------- V15.11: Investment-Geldziele = Total aus dem Verlauf (alle Trades + offene Positionen) ----------
     const INV_GOAL_RX = /verdien|gewinn|profit|plus|erste|franken|chf|geld|rendite|ertrag/i;
     function invGoalTarget(g) {
+      if (g.manual) return null;
       if (g.type === 'money') return g.target;
+      // V15.14: jedes Messwert-Ziel im Investment zählt automatisch (ausser Depotwert)
+      if (g.type === 'value' && g.target != null && !/depot/i.test((g.name || '') + ' ' + (g.title || ''))) return g.target;
       // „Messwert“-Ziel wie „100 Franken verdienen“ (Jetzt 0 → Ziel 100) – aber nicht „Depotwert“
       if (g.type === 'value' && !/depot/i.test((g.name || '') + ' ' + (g.title || '')) && INV_GOAL_RX.test((g.name || '') + ' ' + (g.title || '')) && g.target != null) return g.target;
       // „Erledigt?“-Ziele wie „Meine ersten 100 CHF verdienen“: Betrag aus dem Titel lesen
@@ -15791,7 +15824,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         const s = pgGoalState(mod, g); if (!s.fromHist) return h;
         const u = g.unit ? ' ' + esc(g.unit) : ' CHF', st = currentUser.stocks || {};
         const line = `Gewinn/Verlust laut Verlauf: <b class="${s.cur > 0 ? 'text-emerald-300' : s.cur < 0 ? 'text-rose-300' : 'text-white'}">${s.cur >= 0 ? '+' : ''}${fmtNum(s.cur, 2)}</b> von ${fmtNum(s.histTarget, 2)}${u}<span class="block text-[10px] text-slate-500">automatisch: ${(st.closed || []).length} geschlossene Trades${(st.positions || []).length ? ` + ${(st.positions || []).length} offene Position${(st.positions || []).length === 1 ? '' : 'en'}` : ''}</span>`;
-        h = h.replace(/<p class="text-\[11px\] text-slate-300">[\s\S]*?<\/p>/, `<p class="text-[11px] text-slate-300">${line}</p>`);
+        h = h.replace(/<p class="text-\[11px\] text-slate-300">[\s\S]*?<\/p>/, `<p class="text-[11px] text-slate-300">${line}<button onclick="invGoalManual('${g.id}',true)" class="block mt-1 text-[10px] text-slate-500 underline">auf manuell umstellen</button></p>`);
         // „Erledigt?“-Knopf ausblenden – wird automatisch erreicht
         if (g.type === 'done') h = h.replace(/<button onclick="pgToggleGoal\([^)]*\)"[^>]*>[\s\S]*?<\/button>/, s.pct >= 1 ? '<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white">✓</span>' : '');
         return h;
@@ -15895,8 +15928,288 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       const st = currentUser.stocks; if (st && Array.isArray(st.list)) st.list = st.list.filter(x => String(x).toUpperCase() !== sym);
       saveUserData(); const box = document.getElementById('ksc-box'); if (box) box.innerHTML = renderScanner(); kscStart(false);
     }
+
+    function invGoalManual(id, on) { const g = (pgStore('stocks').goals || []).find(x => x.id === id); if (!g) return; g.manual = !!on; saveUserData(); renderWorkspace(); }
+    pgGoalCard = (function (orig) {
+      return function (mod, g, showMod) {
+        let h = orig(mod, g, showMod);
+        if (mod === 'stocks' && g.manual && (g.type === 'value' || g.type === 'money')) h = h.replace(/(<p class="text-\[11px\] text-slate-300">[\s\S]*?)<\/p>/, `$1<button onclick="invGoalManual('${g.id}',false)" class="block mt-1 text-[10px] text-blue-300 underline">🔄 automatisch aus dem Verlauf übernehmen</button></p>`);
+        return h;
+      };
+    })(pgGoalCard);
     renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="ksc-box">${renderScanner()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
     afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') setTimeout(() => kscStart(false), 50); else { clearTimeout(kscTimer); kscRun++; } return r; }; })(afterInvestRender);
+</script>
+
+<script>
+    // =====================================================================
+    //  MYLIFE V16 – Layout fürs Handy · Fortschritte & Ziele · Google-Auftritt
+    // =====================================================================
+
+    // ---------- 1) Gleichmässige Kacheln + kein Rumrutschen ----------
+    (function () {
+      const st = document.createElement('style');
+      st.textContent = `
+        html{overflow-x:clip;overscroll-behavior-x:none}
+        body{max-width:100%;overflow-x:clip;overscroll-behavior-x:none}
+        @supports not (overflow:clip){body{overflow-x:hidden}}
+        body{-webkit-tap-highlight-color:transparent;touch-action:manipulation;text-rendering:optimizeLegibility}
+        .overflow-x-auto{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+        .overflow-x-auto::-webkit-scrollbar{display:none}
+        .overflow-y-auto,#ws-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+        html.ml-lock,html.ml-lock body{overflow:hidden!important;height:100%}
+        img,canvas,video,iframe,table{max-width:100%}
+        #dashboard-grid{gap:16px}
+        @media (min-width:768px){#dashboard-grid{gap:20px}}
+        #dashboard-grid > .dash-card{min-width:0}
+        .dash-card.ml-cap{max-height:var(--ml-cap,520px);overflow:hidden;position:relative}
+        .dash-card.ml-cap::after{content:'';position:absolute;left:0;right:0;bottom:0;height:96px;pointer-events:none;border-radius:0 0 1.5rem 1.5rem;background:linear-gradient(to bottom,rgba(2,6,23,0),rgba(2,6,23,.97) 70%)}
+        html.light .dash-card.ml-cap::after{background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.97) 70%)}
+        .dash-card .ml-more{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:rgba(37,99,235,.92);box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
+        .dash-card.ml-open{padding-bottom:56px!important;position:relative}
+        .dash-card.ml-open .ml-more{background:rgba(51,65,85,.9)}
+        #bottom-nav{padding-bottom:env(safe-area-inset-bottom)}
+        #bottom-nav > button{min-width:0}
+        #bottom-nav > button{font-size:9.5px!important;letter-spacing:-.1px}
+        .fz-img{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none;border:1px solid rgba(51,65,85,.7)}
+        .fz-img-lg{width:100%;max-height:220px;border-radius:16px;object-fit:cover;border:1px solid rgba(51,65,85,.7)}`;
+      document.head.appendChild(st);
+    })();
+    const ML_OPEN = new Set();
+    function mlCapCards() {
+      const g = document.getElementById('dashboard-grid'); if (!g) return;
+      const cap = window.innerWidth >= 768 ? 560 : 520;
+      g.style.setProperty('--ml-cap', cap + 'px');
+      g.querySelectorAll(':scope > .dash-card').forEach(c => {
+        if (c.classList.contains('md:col-span-2')) return;
+        const mod = c.dataset.mod, open = ML_OPEN.has(mod);
+        const wasCapped = c.classList.contains('ml-cap');
+        c.classList.remove('ml-cap');
+        const full = c.scrollHeight;
+        const needs = full > cap + 120;
+        let b = c.querySelector(':scope > .ml-more');
+        if (!needs) { c.classList.remove('ml-open'); if (b) b.remove(); return; }
+        if (!b) { b = document.createElement('button'); b.className = 'ml-more'; b.type = 'button'; b.onclick = e => { e.stopPropagation(); mlToggleCard(mod); }; c.appendChild(b); }
+        c.classList.toggle('ml-cap', !open); c.classList.toggle('ml-open', open);
+        b.textContent = open ? '▴ Weniger anzeigen' : '▾ Mehr anzeigen';
+        if (wasCapped !== !open) { }
+      });
+    }
+    function mlToggleCard(mod) {
+      if (ML_OPEN.has(mod)) ML_OPEN.delete(mod); else ML_OPEN.add(mod);
+      mlCapCards(); try { v15Mason(); } catch (e) { }
+      if (!ML_OPEN.has(mod)) { const c = document.querySelector(`#dashboard-grid > .dash-card[data-mod="${mod}"]`); if (c) { const r = c.getBoundingClientRect(); if (r.top < 0) window.scrollBy({ top: r.top - 80, behavior: 'smooth' }); } }
+    }
+    v15Mason = (function (orig) { return function () { try { mlCapCards(); } catch (e) { } return orig(); }; })(v15Mason);
+    // Hintergrund nicht mitscrollen, solange ein Fenster (Tool, Profil …) offen ist
+    (function () {
+      const sync = () => { const open = [...document.querySelectorAll('[id^="modal-"]')].some(m => !m.classList.contains('hidden') && m.offsetParent !== null); document.documentElement.classList.toggle('ml-lock', open); };
+      const mo = new MutationObserver(() => { clearTimeout(sync.t); sync.t = setTimeout(sync, 20); });
+      document.querySelectorAll('[id^="modal-"]').forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['class', 'style'] }));
+    })();
+
+    // ---------- 2) Neue Navigation: Fortschritte & Ziele ----------
+    try {
+      I18N.de.nav_progress = 'Fortschritte & Ziele'; I18N.de.d_progress = 'Was du schon erreicht hast, wie lange es gedauert hat – und deine nächsten Ziele aus allen Tools.';
+      if (I18N.en) { I18N.en.nav_progress = 'Progress & Goals'; I18N.en.d_progress = 'What you have achieved, how long it took – and your next goals across all tools.'; }
+    } catch (e) { }
+    if (!VIEWS.some(v => v[0] === 'progress')) VIEWS.splice(VIEWS.findIndex(v => v[0] === 'settings'), 0, ['progress', 'trophy', '#22c55e']);
+    (function () {
+      const ref = document.getElementById('view-settings');
+      if (ref && !document.getElementById('view-progress')) { const s = document.createElement('section'); s.id = 'view-progress'; s.className = 'hidden space-y-4'; ref.parentNode.insertBefore(s, ref); }
+      const bn = document.getElementById('bottom-nav'); if (bn) { bn.classList.remove('grid-cols-5'); bn.style.gridTemplateColumns = 'repeat(6,minmax(0,1fr))'; }
+    })();
+    renderNav = (function (orig) {
+      return function () {
+        orig();
+        // unten ist wenig Platz → kurzes Wort
+        const b = [...document.querySelectorAll('#bottom-nav > button')].find(x => (x.getAttribute('onclick') || '').includes("'progress'"));
+        if (b) { const ic = b.querySelector('svg,i'); b.textContent = ''; if (ic) b.appendChild(ic); b.appendChild(document.createTextNode('Fortschritt')); }
+        const s = [...document.querySelectorAll('#bottom-nav > button')].find(x => (x.getAttribute('onclick') || '').includes("'settings'"));
+        if (s) { const ic = s.querySelector('svg,i'); s.textContent = ''; if (ic) s.appendChild(ic); s.appendChild(document.createTextNode('Mehr')); }
+      };
+    })(renderNav);
+    renderView = (function (orig) {
+      return function (v) {
+        if (v !== 'progress') return orig(v);
+        if (!currentUser) return;
+        try { renderFzView(); } catch (e) { console.error(e); const el = document.getElementById('view-progress'); if (el) el.innerHTML = `<p class="text-rose-300 text-sm">Fehler: ${esc(e.message)}</p>`; }
+        lucide.createIcons();
+      };
+    })(renderView);
+
+    // Daten: eigene Meilensteine + eigene Ziele
+    function fz() {
+      const u = currentUser; if (!u.fz || typeof u.fz !== 'object') u.fz = {};
+      if (!Array.isArray(u.fz.miles)) u.fz.miles = [];
+      if (!Array.isArray(u.fz.goals)) u.fz.goals = [];
+      return u.fz;
+    }
+    let fzForm = null, fzImg = null, fzFilter = 'all';
+    const fzToday = () => getTodayString();
+    function fzDays(a, b) { return Math.max(0, Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000)); }
+    // Dauer optimal als T, W, M oder J
+    function fzDur(d) {
+      if (d == null || isNaN(d)) return '';
+      if (d <= 0) return 'am selben Tag';
+      if (d < 14) return d + ' T';
+      if (d < 60) return Math.round(d / 7) + ' W';
+      if (d < 365) return Math.round(d / 30.44) + ' M';
+      const y = Math.floor(d / 365.25), m = Math.round((d - y * 365.25) / 30.44);
+      return y + ' J' + (m > 0 && m < 12 ? ' ' + m + ' M' : '');
+    }
+    const fzDateTxt = d => { try { return fmtDate(d); } catch (e) { return d; } };
+    const fzModTitle = m => { try { return WS_DEF[m].title; } catch (e) { return m; } };
+
+    // Alle Tool-Ziele einsammeln (+ merken, wann sie erreicht wurden)
+    function fzToolGoals() {
+      const P = currentUser.progress || {}, out = []; let changed = false;
+      Object.keys(P).filter(m => WS_DEF[m] && P[m] && Array.isArray(P[m].goals)).forEach(m => P[m].goals.forEach(g => {
+        let st; try { st = pgGoalState(m, g); } catch (e) { return; }
+        const reached = st.pct >= 1 || g.done;
+        if (reached && !g.reachedAt) { g.reachedAt = fzToday() < g.from ? g.from : fzToday(); changed = true; }
+        if (!reached && g.reachedAt && g.type !== 'done') { delete g.reachedAt; changed = true; }
+        out.push({ m, g, st, reached });
+      }));
+      if (changed) { try { saveUserData(); } catch (e) { } }
+      return out;
+    }
+    function fzAllMiles() {
+      const F = fz(), list = [];
+      F.miles.forEach(x => list.push({ kind: 'mile', id: x.id, title: x.title, date: x.date, since: x.since, img: x.img, note: x.note, src: '🏆 Meilenstein' }));
+      F.goals.filter(g => g.done).forEach(g => list.push({ kind: 'goal', id: g.id, title: g.title, date: g.doneAt || g.to, since: g.from, img: g.img, note: g.note, src: '🎯 Eigenes Ziel' }));
+      fzToolGoals().filter(x => x.reached).forEach(({ m, g }) => list.push({ kind: 'tool', m, id: g.id, title: g.title, date: g.reachedAt || g.to, since: g.from, src: fzModTitle(m) }));
+      return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
+    function renderFzView() {
+      const el = document.getElementById('view-progress'); if (!el) return;
+      const F = fz(), miles = fzAllMiles(), tool = fzToolGoals(), openTool = tool.filter(x => !x.reached && x.st.left >= 0), openOwn = F.goals.filter(g => !g.done);
+      const durs = miles.map(x => x.since ? fzDays(x.since, x.date) : null).filter(x => x != null);
+      const avg = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null;
+      const month = fzToday().slice(0, 7), thisMonth = miles.filter(x => (x.date || '').startsWith(month)).length;
+      const tile = (ic, v, l, c) => `<div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 text-center"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${ic} ${l}</p><p class="text-2xl font-black ${c || 'text-white'} mt-0.5">${v}</p></div>`;
+      const plus = (fn, l) => `<button onclick="${fn}" class="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white"><span class="text-base leading-none">＋</span> ${l}</button>`;
+      const chips = [['all', 'Alle'], ['mile', '🏆 Meilensteine'], ['goal', '🎯 Eigene Ziele'], ['tool', '🧩 Aus Tools']];
+      const shown = fzFilter === 'all' ? miles : miles.filter(x => x.kind === fzFilter);
+      el.innerHTML = `${viewHead('progress')}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${tile('🏆', miles.length, 'Erreicht', 'text-emerald-300')}${tile('🎯', openTool.length + openOwn.length, 'Offen', 'text-blue-300')}
+          ${tile('⏱️', avg != null ? fzDur(avg) : '–', 'Ø Dauer', 'text-amber-300')}${tile('📅', thisMonth, 'Diesen Monat', 'text-white')}
+        </div>
+        ${fzForm ? fzFormHTML() : ''}
+        <div class="glass rounded-3xl p-4 sm:p-5 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2"><h3 class="text-base font-black text-white">🏆 Erreichte Fortschritte</h3>${plus("fzOpen('mile')", 'Fortschritt')}</div>
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5">${chips.map(([k, l]) => `<button onclick="fzFilter='${k}';renderFzView()" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${fzFilter === k ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`).join('')}</div>
+          ${shown.length ? `<div class="space-y-2">${shown.map(fzMileCard).join('')}</div>` : `<p class="text-xs text-slate-400">Noch nichts erreicht – oder noch nicht eingetragen. Mit <b>＋ Fortschritt</b> kannst du besondere Erfolge festhalten, z. B. „Erstes Tor im Match“ oder „10 kg mehr beim Bankdrücken“ – gerne mit Bild.</p>`}
+        </div>
+        <div class="glass rounded-3xl p-4 sm:p-5 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2"><h3 class="text-base font-black text-white">🎯 Meine Ziele</h3>${plus("fzOpen('goal')", 'Ziel')}</div>
+          ${openOwn.length ? `<div class="space-y-2">${openOwn.map(fzGoalCard).join('')}</div>` : '<p class="text-xs text-slate-400">Setz dir ein eigenes Ziel – mit Frist und auf Wunsch mit einem Bild, das dich motiviert.</p>'}
+        </div>
+        <div class="glass rounded-3xl p-4 sm:p-5 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2"><h3 class="text-base font-black text-white">🧩 Ziele in deinen Tools</h3><span class="text-[11px] text-slate-500">${openTool.length} offen</span></div>
+          ${openTool.length ? `<div class="space-y-2">${openTool.sort((a, b) => a.g.to.localeCompare(b.g.to)).map(fzToolCard).join('')}</div>` : '<p class="text-xs text-slate-400">Keine offenen Tool-Ziele.</p>'}
+          <div class="flex gap-1.5 overflow-x-auto pb-0.5">${Object.keys(WS_DEF).filter(m => { try { return pgEnabled(m); } catch (e) { return false; } }).map(m => `<button onclick="openWorkspace('${m}','progress')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap bg-slate-900 text-slate-300 border border-slate-800">＋ ${esc(fzModTitle(m))}</button>`).join('')}</div>
+        </div>`;
+    }
+    function fzMileCard(x) {
+      const d = x.since ? fzDays(x.since, x.date) : null;
+      const del = x.kind === 'mile' ? `fzDelMile('${x.id}')` : x.kind === 'goal' ? `fzDelGoal('${x.id}')` : '';
+      const open = x.kind === 'tool' ? `onclick="openWorkspace('${x.m}','progress')"` : '';
+      return `<div ${open} class="flex gap-3 p-3 rounded-2xl bg-slate-950/70 border border-slate-800 ${open ? 'cursor-pointer' : ''}">
+        ${x.img ? `<img src="${x.img}" alt="" class="fz-img" onclick="event.stopPropagation();fzZoom('${x.kind}','${x.id}')">` : `<div class="fz-img flex items-center justify-center text-2xl bg-emerald-500/10">${x.kind === 'tool' ? '✅' : '🏆'}</div>`}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-2"><p class="text-sm font-bold text-white leading-snug">${esc(x.title)}</p>${d != null ? `<span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${fzDur(d)}</span>` : ''}</div>
+          <p class="text-[11px] text-slate-400 mt-0.5">${esc(x.src)} · ${x.date ? fzDateTxt(x.date) : ''}${x.since ? ` · seit ${fzDateTxt(x.since)}` : ''}</p>
+          ${x.note ? `<p class="text-[11px] text-slate-300 mt-1">${esc(x.note)}</p>` : ''}
+        </div>
+        ${del ? `<button onclick="event.stopPropagation();${del}" class="self-start w-7 h-7 rounded-lg text-slate-500 hover:text-rose-300">✕</button>` : ''}
+      </div>`;
+    }
+    function fzGoalCard(g) {
+      const total = Math.max(1, fzDays(g.from, g.to)), passed = Math.min(total, fzDays(g.from, fzToday())), left = fzDays(fzToday(), g.to), late = fzToday() > g.to;
+      const pct = Math.round(passed / total * 100);
+      return `<div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+        ${g.img ? `<img src="${g.img}" alt="" class="fz-img-lg" onclick="fzZoom('goal','${g.id}')">` : ''}
+        <div class="flex items-start justify-between gap-2"><p class="text-sm font-bold text-white">${esc(g.title)}</p><button onclick="fzDelGoal('${g.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-rose-300">✕</button></div>
+        ${g.note ? `<p class="text-[11px] text-slate-300">${esc(g.note)}</p>` : ''}
+        <div class="rounded-full bg-slate-800 overflow-hidden" style="height:8px"><div class="rounded-full ${late ? 'bg-rose-500' : 'bg-blue-500'}" style="height:8px;width:${pct}%"></div></div>
+        <div class="flex items-center justify-between gap-2"><p class="text-[11px] ${late ? 'text-rose-300' : 'text-slate-400'}">${late ? '⏰ Frist vorbei' : `noch ${fzDur(left)} · bis ${fzDateTxt(g.to)}`} · Zeit ${pct} %</p>
+          <button onclick="fzDoneGoal('${g.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white">✓ Erreicht</button></div>
+      </div>`;
+    }
+    function fzToolCard({ m, g, st }) {
+      const pct = Math.round(st.pct * 100);
+      return `<button onclick="openWorkspace('${m}','progress')" class="w-full text-left p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+        <div class="flex items-center justify-between gap-2"><p class="text-sm font-bold text-white truncate">${esc(g.title)}</p><span class="text-[11px] font-bold ${st.cls}">${pct} %</span></div>
+        <div class="rounded-full bg-slate-800 overflow-hidden" style="height:8px"><div class="rounded-full bg-blue-500" style="height:8px;width:${pct}%"></div></div>
+        <p class="text-[11px] text-slate-400">${esc(fzModTitle(m))} · ${esc(st.status)}</p>
+      </button>`;
+    }
+    function fzFormHTML() {
+      const k = fzForm, IN2 = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white';
+      return `<div class="glass rounded-3xl p-4 sm:p-5 border border-emerald-500/40 space-y-3">
+        <h3 class="text-base font-black text-white">${k === 'mile' ? '🏆 Neuer Fortschritt' : '🎯 Neues Ziel'}</h3>
+        <div><label class="text-[11px] font-bold text-slate-400">Name</label><input id="fz-title" class="${IN2}" placeholder="${k === 'mile' ? 'z. B. Erstes Tor im Match ⚽' : 'z. B. 10 Klimmzüge am Stück'}"></div>
+        <div class="grid grid-cols-2 gap-2">
+          ${k === 'mile' ? `<div><label class="text-[11px] font-bold text-slate-400">Erreicht am</label><input id="fz-date" type="date" value="${fzToday()}" class="${IN2}"></div>
+            <div><label class="text-[11px] font-bold text-slate-400">Angefangen am <span class="font-normal">(optional)</span></label><input id="fz-since" type="date" class="${IN2}"></div>`
+          : `<div><label class="text-[11px] font-bold text-slate-400">Start</label><input id="fz-from" type="date" value="${fzToday()}" class="${IN2}"></div>
+            <div><label class="text-[11px] font-bold text-slate-400">Ziel bis</label><input id="fz-to" type="date" value="${addDays(fzToday(), 90)}" class="${IN2}"></div>`}
+        </div>
+        <div><label class="text-[11px] font-bold text-slate-400">Notiz <span class="font-normal">(optional)</span></label><input id="fz-note" class="${IN2}" placeholder="Was bedeutet dir das?"></div>
+        <div><label class="text-[11px] font-bold text-slate-400">Bild <span class="font-normal">(optional)</span></label>
+          <label class="flex items-center gap-3 p-3 rounded-xl border border-dashed border-slate-700 cursor-pointer">
+            <span id="fz-prev">${fzImg ? `<img src="${fzImg}" class="fz-img">` : '<span class="fz-img flex items-center justify-center text-2xl bg-slate-900">🖼️</span>'}</span>
+            <span class="text-xs text-slate-300">${fzImg ? 'Anderes Bild wählen' : 'Bild auswählen oder Foto machen'}</span>
+            <input type="file" accept="image/*" class="hidden" onchange="fzPickImg(this)"></label></div>
+        <div class="grid grid-cols-2 gap-2"><button onclick="fzForm=null;fzImg=null;renderFzView()" class="py-2.5 rounded-xl text-sm font-bold bg-slate-800 text-slate-200">Abbrechen</button><button onclick="fzSave()" class="py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white">Speichern</button></div>
+      </div>`;
+    }
+    function fzOpen(k) { fzForm = k; fzImg = null; renderFzView(); setTimeout(() => { const i = document.getElementById('fz-title'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus(); } }, 60); }
+    // Bild verkleinern (max. 800 px, JPEG) – damit es schnell synchronisiert
+    function fzPickImg(inp) {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const keep = ['fz-title', 'fz-date', 'fz-since', 'fz-from', 'fz-to', 'fz-note'].reduce((o, id) => { const e = document.getElementById(id); if (e) o[id] = e.value; return o; }, {});
+      const rd = new FileReader();
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const M = 800, sc = Math.min(1, M / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          fzImg = c.toDataURL('image/jpeg', 0.72); renderFzView();
+          Object.keys(keep).forEach(id => { const e = document.getElementById(id); if (e) e.value = keep[id]; });
+        };
+        im.onerror = () => alert('Dieses Bild kann nicht gelesen werden.');
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    }
+    function fzSave() {
+      const v = id => (document.getElementById(id) || {}).value || '', F = fz(), title = v('fz-title').trim();
+      if (!title) { alert('Bitte gib einen Namen ein.'); return; }
+      if (fzForm === 'mile') {
+        const date = v('fz-date') || fzToday(), since = v('fz-since');
+        if (since && since > date) return alert('„Angefangen am“ muss vor „Erreicht am“ liegen.');
+        F.miles.push({ id: uid(), title, date, since: since || null, note: v('fz-note').trim(), img: fzImg || null, at: Date.now() });
+      } else {
+        const from = v('fz-from') || fzToday(), to = v('fz-to');
+        if (!to || to <= from) return alert('Das Zieldatum muss nach dem Start liegen.');
+        F.goals.push({ id: uid(), title, from, to, note: v('fz-note').trim(), img: fzImg || null, done: false, at: Date.now() });
+      }
+      fzForm = null; fzImg = null; saveUserData(); renderFzView();
+    }
+    function fzDoneGoal(id) { const g = fz().goals.find(x => x.id === id); if (!g) return; g.done = true; g.doneAt = fzToday(); saveUserData(); fzFilter = 'all'; renderFzView(); try { if (navigator.vibrate) navigator.vibrate([20, 40, 20]); } catch (e) { } }
+    function fzDelMile(id) { if (!confirm('Diesen Fortschritt löschen?')) return; const F = fz(); F.miles = F.miles.filter(x => x.id !== id); saveUserData(); renderFzView(); }
+    function fzDelGoal(id) { if (!confirm('Dieses Ziel löschen?')) return; const F = fz(); F.goals = F.goals.filter(x => x.id !== id); saveUserData(); renderFzView(); }
+    function fzZoom(kind, id) {
+      const F = fz(), x = kind === 'mile' ? F.miles.find(y => y.id === id) : F.goals.find(y => y.id === id); if (!x || !x.img) return;
+      const o = document.createElement('div'); o.className = 'fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4'; o.onclick = () => o.remove();
+      o.innerHTML = `<img src="${x.img}" style="max-width:100%;max-height:90vh;border-radius:16px"><p class="absolute bottom-6 inset-x-0 text-center text-sm font-bold text-white">${esc(x.title)}</p>`;
+      document.body.appendChild(o);
+    }
+    try { QUICK_ACTIONS.push(['🏆', 'Fortschritte & Ziele', 'fortschritte ziele meilenstein erfolg erreicht', null, () => setView('progress')]); } catch (e) { }
 </script>
 
 <script>

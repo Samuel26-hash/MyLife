@@ -81,17 +81,44 @@ async function sendPush(env, sub, msg, subject) {
 // ---------------------------------------------------------------- E-Mail
 const mailMode = env => env.RESEND_API_KEY ? 'resend' : (env.EMAILJS_SERVICE && env.EMAILJS_TEMPLATE && env.EMAILJS_PUBLIC && env.EMAILJS_PRIVATE) ? 'emailjs' : null;
 const escH = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-async function sendMail(env, to, name, title, body, url) {
+// E-Mail im Look der App: dunkelblau, Logo, blauer Knopf. Tabellen-Layout, damit es in Gmail, Outlook und Apple Mail gleich aussieht.
+export function mailHtml(title, body, url, site) {
+  const logo = (site || 'https://mylife-41x.pages.dev') + '/icon-192.png';
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"><title>${escH(title)}</title></head>
+<body style="margin:0;padding:0;background:#020617;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;color:#020617">${escH(body).slice(0, 110)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#020617"><tr><td align="center" style="padding:28px 14px">
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+  <tr><td style="padding:0 4px 16px 4px">
+   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td style="vertical-align:middle"><img src="${logo}" width="40" height="40" alt="MyLife" style="display:block;border-radius:11px;border:0"></td>
+    <td style="vertical-align:middle;padding-left:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><div style="font-size:20px;font-weight:900;color:#ffffff;letter-spacing:-.3px">My<span style="color:#60a5fa">Life</span></div><div style="font-size:12px;color:#94a3b8">Dein persönliches Life-Dashboard</div></td>
+   </tr></table></td></tr>
+  <tr><td style="background:#0f172a;border:1px solid #1e293b;border-radius:20px;overflow:hidden">
+   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr><td style="height:4px;line-height:4px;font-size:0;background:#2563eb;background-image:linear-gradient(90deg,#2563eb,#7c3aed)">&nbsp;</td></tr>
+    <tr><td style="padding:26px 24px 8px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+     <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#60a5fa">🔔 Benachrichtigung</div>
+     <div style="font-size:22px;line-height:1.3;font-weight:800;color:#ffffff;margin-top:6px">${escH(title)}</div>
+    </td></tr>
+    ${body ? `<tr><td style="padding:6px 24px 4px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#cbd5e1">${escH(body)}</td></tr>` : ''}
+    <tr><td style="padding:20px 24px 26px 24px">
+     <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:12px;background:#2563eb">
+      <a href="${escH(url || site || '#')}" style="display:inline-block;padding:12px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">In MyLife öffnen →</a>
+     </td></tr></table></td></tr>
+   </table></td></tr>
+  <tr><td style="padding:16px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;text-align:center">
+   Du bekommst diese E-Mail, weil du sie in MyLife unter <b style="color:#94a3b8">Benachrichtigungen</b> eingeschaltet hast.<br>Created by Lenny Luvuezo</td></tr>
+ </table></td></tr></table></body></html>`;
+}
+async function sendMail(env, to, name, title, body, url, site) {
   const mode = mailMode(env);
   if (!mode) return { ok: false, error: 'E-Mail ist auf Cloudflare nicht eingerichtet (RESEND_API_KEY oder EMAILJS_…)' };
+  const html = mailHtml(title, body, url, site);
   if (mode === 'resend') {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: env.MAIL_FROM || 'MyLife <onboarding@resend.dev>', to: [to], subject: 'MyLife: ' + title,
-        text: `${title}\n\n${body}\n\n${url || ''}`,
-        html: `<div style="font-family:system-ui,sans-serif;max-width:480px"><h2 style="margin:0 0 8px">${escH(title)}</h2><p style="font-size:15px;line-height:1.5">${escH(body)}</p>${url ? `<p><a href="${escH(url)}" style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">In MyLife öffnen</a></p>` : ''}<p style="color:#64748b;font-size:12px">Du bekommst diese E-Mail, weil du sie in MyLife unter Benachrichtigungen eingeschaltet hast.</p></div>`
-      })
+      body: JSON.stringify({ from: env.MAIL_FROM || 'MyLife <onboarding@resend.dev>', to: [to], subject: title, text: `${title}\n\n${body}\n\n${url || ''}`, html })
     });
     if (r.ok) return { ok: true, via: 'Resend' };
     return { ok: false, error: 'Resend ' + r.status + ': ' + (await r.text().catch(() => '')).slice(0, 160) };
@@ -101,8 +128,8 @@ async function sendMail(env, to, name, title, body, url) {
     body: JSON.stringify({
       service_id: env.EMAILJS_SERVICE, template_id: env.EMAILJS_NOTIFY_TEMPLATE || env.EMAILJS_TEMPLATE,
       user_id: env.EMAILJS_PUBLIC, accessToken: env.EMAILJS_PRIVATE,
-      // gleiche Felder wie beim Login-Code, plus title/message für eine eigene Vorlage
-      template_params: { to_email: to, to_name: name || 'du', app_name: 'MyLife', purpose: title, code: body, title, message: body, url: url || '' }
+      // eigene Vorlage (EMAILJS_NOTIFY_TEMPLATE) mit {{{html}}} im Inhalt → volles MyLife-Design
+      template_params: { to_email: to, to_name: name || 'du', app_name: 'MyLife', purpose: title, code: body, title, message: body, url: url || '', html, subject: title }
     })
   });
   if (r.ok) return { ok: true, via: 'EmailJS' };
@@ -112,18 +139,37 @@ async function sendMail(env, to, name, title, body, url) {
 
 // ---------------------------------------------------------------- Gerät speichern / laden
 async function loadDev(kv, id) { const v = await kv.get('push:' + id); return v ? JSON.parse(v) : null; }
-async function saveDev(kv, d) { d.updatedAt = Date.now(); await kv.put('push:' + d.id, JSON.stringify(d), { expirationTtl: 60 * 60 * 24 * 90 }); }
+async function saveDev(kv, d) { d.updatedAt = Date.now(); await kv.put(d.kind === 'user' ? d.key : 'push:' + d.id, JSON.stringify(d), { expirationTtl: 60 * 60 * 24 * 90 }); }
+// V16: Zeitplan pro Person (alle Geräte desselben Kontos teilen ihn) – so zählt immer der neueste Stand,
+// und was du auf dem Handy erledigt hast, wird nicht mehr vom Computer gemailt.
+async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function loadUser(kv, ukey) {
+  const key = 'pushu:' + (await sha('mylife:' + ukey)).slice(0, 40);
+  const v = await kv.get(key); return v ? JSON.parse(v) : { kind: 'user', key, devices: {}, sent: {}, items: [], createdAt: Date.now() };
+}
 function cleanSent(d) { const lim = Date.now() - 3 * 86400000; for (const k in d.sent) if (d.sent[k] < lim) delete d.sent[k]; }
 
 // Eine Mitteilung über alle Kanäle schicken
 async function deliver(env, kv, d, msg, prio, forceMail, mailOnly) {
   const out = {};
-  if (d.sub && !mailOnly) {
-    const r = await sendPush(env, d.sub, msg, d.site).catch(e => ({ ok: false, error: e.message }));
-    out.push = r;
-    if (r.gone) { d.sub = null; }
+  if (!mailOnly) {
+    if (d.kind === 'user') {
+      // an alle Geräte dieser Person
+      const res = [];
+      for (const id of Object.keys(d.devices || {})) {
+        const dev = await loadDev(kv, id); if (!dev) { delete d.devices[id]; continue; }
+        if (!dev.sub) continue;
+        const r = await sendPush(env, dev.sub, msg, d.site || dev.site).catch(e => ({ ok: false, error: e.message }));
+        res.push(r); if (r.gone) { dev.sub = null; await saveDev(kv, dev); }
+      }
+      if (res.length) out.push = res.find(r => r.ok) || res[0];
+    } else if (d.sub) {
+      const r = await sendPush(env, d.sub, msg, d.site).catch(e => ({ ok: false, error: e.message }));
+      out.push = r;
+      if (r.gone) { d.sub = null; }
+    }
   }
-  if (d.email && (forceMail || (prio || 0) >= (d.emailMin || 8))) out.mail = await sendMail(env, d.email, d.name, msg.title, msg.body, d.site ? d.site + (msg.url || '') : '').catch(e => ({ ok: false, error: e.message }));
+  if (d.email && (forceMail || (prio || 0) >= (d.emailMin || 8))) out.mail = await sendMail(env, d.email, d.name, msg.title, msg.body, d.site ? d.site + '/' + String(msg.url || '').replace(/^\.?\//, '') : '', d.site).catch(e => ({ ok: false, error: e.message }));
   d.last = Object.assign({ at: Date.now(), title: msg.title }, out);
   return out;
 }
@@ -177,18 +223,22 @@ async function processDev(env, kv, d, origin, qc) {
   return n;
 }
 async function runCron(env, kv, origin) {
-  let cursor, devs = 0, sent = 0; const qc = {}, t0 = Date.now();
+  let devs = 0, sent = 0; const qc = {}, t0 = Date.now();
+  for (const prefix of ['pushu:', 'push:']) {
+  let cursor;
   do {
-    const L = await kv.list({ prefix: 'push:', cursor });
+    const L = await kv.list({ prefix, cursor });
     for (const k of L.keys) {
       if (Date.now() - t0 > 25000) break;
-      const d = JSON.parse(await kv.get(k.name) || 'null'); if (!d || (!d.sub && !d.email)) continue;
+      const d = JSON.parse(await kv.get(k.name) || 'null'); if (!d) continue;
+      if (d.kind !== 'user' && (d.user || (!d.sub && !d.email))) continue;   // Geräte mit Konto laufen über den Personen-Zeitplan
       devs++;
       const n = await processDev(env, kv, d, origin, qc).catch(() => 0);
       if (n) { sent += n; cleanSent(d); await saveDev(kv, d); }
     }
     cursor = L.list_complete ? null : L.cursor;
   } while (cursor && Date.now() - t0 < 25000);
+  }
   await kv.put('push-cron-last', JSON.stringify({ at: Date.now(), devs, sent }));
   return { devs, sent };
 }
@@ -223,27 +273,37 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (d && d.key !== b.key) return json({ ok: false, error: 'forbidden' }, 403);
   if (!d) d = { id: b.device, key: b.key, sent: {}, createdAt: Date.now() };
   d.site = origin;
+  let U = null;
+  if (typeof b.ukey === 'string' && /^[A-Za-z0-9_-]{16,80}$/.test(b.ukey)) {
+    U = await loadUser(kv, b.ukey); U.site = origin; U.devices = U.devices || {}; U.devices[d.id] = Date.now(); d.user = U.key;
+  }
   if (a === 'subscribe') {
     if (!b.sub || !b.sub.endpoint || !b.sub.keys) return json({ ok: false, error: 'bad_sub' }, 400);
     d.sub = { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } };
-    await saveDev(kv, d); return json({ ok: true });
+    await saveDev(kv, d); if (U) await saveDev(kv, U); return json({ ok: true });
   }
   if (a === 'unsubscribe') { d.sub = null; await saveDev(kv, d); return json({ ok: true }); }
   if (a === 'sync') {
-    d.items = Array.isArray(b.items) ? b.items.slice(0, 150).filter(x => x && x.tag && x.at).map(x => ({ tag: String(x.tag).slice(0, 80), at: +x.at, title: String(x.title || '').slice(0, 120), body: String(x.body || '').slice(0, 300), prio: +x.prio || 5, url: String(x.url || '').slice(0, 60) })) : [];
-    d.alerts = Array.isArray(b.alerts) ? b.alerts.slice(0, 50) : [];
-    d.stops = Array.isArray(b.stops) ? b.stops.slice(0, 50) : [];
-    d.drops = Array.isArray(b.drops) ? b.drops.slice(0, 30) : [];
-    d.prio = b.prio || {};
-    d.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email || '') ? String(b.email).trim() : '';
-    d.emailMin = +b.emailMin || 8; d.name = String(b.name || '').slice(0, 60); d.tz = String(b.tz || '').slice(0, 60);
-    d.sent = d.sent || {}; (b.done || []).forEach(t => { d.sent[t] = Date.now(); });
-    // Aktive Alarme, die es nicht mehr gibt, vergessen
-    cleanSent(d);
-    // Fällige Erinnerungen gleich mitnehmen (falls der Zeitplan-Aufruf noch nicht eingerichtet ist)
-    const n = await processDev(env, kv, d, origin, {}).catch(() => 0);
-    await saveDev(kv, d);
-    return json({ ok: true, items: d.items.length, sentNow: n, push: !!d.sub, mail: d.email ? mailMode(env) : null });
+    const T = U || d, now = Date.now();
+    const items = Array.isArray(b.items) ? b.items.slice(0, 150).filter(x => x && x.tag && x.at).map(x => ({ tag: String(x.tag).slice(0, 80), at: +x.at, title: String(x.title || '').slice(0, 120), body: String(x.body || '').slice(0, 300), prio: +x.prio || 5, url: String(x.url || '').slice(0, 60) })) : [];
+    T.sent = T.sent || {};
+    // Was vorher geplant war und jetzt fehlt, wurde erledigt oder abgeschaltet → nicht mehr senden
+    const newTags = new Set(items.map(x => x.tag));
+    (T.items || []).forEach(x => { if (!newTags.has(x.tag) && x.at > now - 6 * 3600000 && x.at < now + 3 * 86400000 && !T.sent[x.tag]) T.sent[x.tag] = now; });
+    T.items = items.filter(x => !T.sent[x.tag]);
+    T.alerts = Array.isArray(b.alerts) ? b.alerts.slice(0, 50) : [];
+    T.stops = Array.isArray(b.stops) ? b.stops.slice(0, 50) : [];
+    T.drops = Array.isArray(b.drops) ? b.drops.slice(0, 30) : [];
+    T.prio = b.prio || {};
+    T.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email || '') ? String(b.email).trim() : '';
+    T.emailMin = +b.emailMin || 8; T.name = String(b.name || '').slice(0, 60); T.tz = String(b.tz || '').slice(0, 60);
+    (b.done || []).forEach(t => { T.sent[t] = now; });
+    cleanSent(T);
+    if (U) { d.items = []; d.alerts = []; d.stops = []; d.drops = []; d.email = T.email; d.emailMin = T.emailMin; }
+    // Fällige Erinnerungen gleich mitnehmen (falls der Zeitplan-Aufruf gerade nicht läuft)
+    const n = await processDev(env, kv, T, origin, {}).catch(() => 0);
+    await saveDev(kv, d); if (U) await saveDev(kv, U);
+    return json({ ok: true, items: T.items.length, sentNow: n, push: !!d.sub, mail: T.email ? mailMode(env) : null, shared: !!U });
   }
   if (a === 'send' || a === 'test') {
     if (a === 'send' && b.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) { d.email = String(b.email).trim(); if (b.emailMin) d.emailMin = +b.emailMin; }
@@ -252,9 +312,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
       ? { title: 'MyLife Test ✅', body: 'Wenn du das liest, funktionieren deine Benachrichtigungen.', tag: 'test', url: './' }
       : { title: String(b.title || 'MyLife').slice(0, 120), body: String(b.body || '').slice(0, 300), url: './' };
     // mailOnly: die App hat die Mitteilung schon selbst angezeigt → nur noch die E-Mail schicken
-    if (b.tag) { d.sent = d.sent || {}; if (d.sent[b.tag] && b.mailOnly) { return json({ ok: true, skipped: 'schon gesendet' }); } d.sent[b.tag] = Date.now(); }
-    const out = await deliver(env, kv, d, msg, +b.prio || 5, a === 'test', !!b.mailOnly && a !== 'test');
-    await saveDev(kv, d);
+    const T = a === 'send' && U ? U : d;
+    if (a === 'send' && U && b.email && !T.email) { T.email = d.email; T.emailMin = d.emailMin; }
+    if (b.tag) { T.sent = T.sent || {}; if (T.sent[b.tag] && b.mailOnly) { return json({ ok: true, skipped: 'schon gesendet' }); } T.sent[b.tag] = Date.now(); }
+    const out = await deliver(env, kv, T, msg, +b.prio || 5, a === 'test', !!b.mailOnly && a !== 'test');
+    await saveDev(kv, d); if (U) await saveDev(kv, U);
     if (a === 'test') {
       const problems = [];
       if (!d.sub) problems.push('Push auf diesem Gerät ist nicht eingeschaltet');
