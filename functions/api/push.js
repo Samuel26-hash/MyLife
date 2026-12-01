@@ -223,7 +223,7 @@ async function processDev(env, kv, d, origin, qc) {
   return n;
 }
 async function runCron(env, kv, origin) {
-  let devs = 0, sent = 0; const qc = {}, t0 = Date.now();
+  let devs = 0, sent = 0; const qc = {}, t0 = Date.now(), userMails = new Set();
   for (const prefix of ['pushu:', 'push:']) {
   let cursor;
   do {
@@ -231,7 +231,14 @@ async function runCron(env, kv, origin) {
     for (const k of L.keys) {
       if (Date.now() - t0 > 25000) break;
       const d = JSON.parse(await kv.get(k.name) || 'null'); if (!d) continue;
+      if (d.kind === 'user' && d.email) userMails.add(String(d.email).toLowerCase());
       if (d.kind !== 'user' && (d.user || (!d.sub && !d.email))) continue;   // Geräte mit Konto laufen über den Personen-Zeitplan
+      // V16.2: alter Geräte-Zeitplan (z. B. Computer, der die neue Version noch nie geöffnet hat) mit derselben
+      // E-Mail wie ein Personen-Zeitplan → stilllegen, sonst kommen Mails für längst Erledigtes
+      if (d.kind !== 'user' && d.email && userMails.has(String(d.email).toLowerCase())) {
+        if ((d.items || []).length || d.email) { d.items = []; d.alerts = []; d.stops = []; d.drops = []; d.email = ''; await saveDev(kv, d); }
+        continue;
+      }
       devs++;
       const n = await processDev(env, kv, d, origin, qc).catch(() => 0);
       if (n) { sent += n; cleanSent(d); await saveDev(kv, d); }
@@ -256,6 +263,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
   return json({
     ok: true, kv: !!kv, kvName: env.MYLIFE_PUSH ? 'MYLIFE_PUSH' : env.MYLIFE ? 'MYLIFE' : null,
     push: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY), mail: mailMode(env), cronSecret: !!env.CRON_SECRET,
+    // V16.2: kommt die Mail im MyLife-Design? (Resend immer; EmailJS nur mit eigener Vorlage, die {{{html}}} enthält)
+    mailDesign: mailMode(env) === 'resend' || (mailMode(env) === 'emailjs' && !!env.EMAILJS_NOTIFY_TEMPLATE),
     cronLastRun: last ? new Date(last.at).toISOString() : null, cronMinutesAgo: last ? Math.round((Date.now() - last.at) / 60000) : null
   });
 }

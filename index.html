@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.1">
+  <meta name="mylife-build" content="16.2">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.1';
+      var BUILD = '16.2';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -411,7 +411,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
 
   <!-- AUTH SCREEN -->
   <div id="boot-splash" style="z-index:70" class="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950">
-    <img src="icons/icon-192.png" alt="" class="logo w-20 h-20 rounded-3xl shadow-2xl shadow-blue-600/30">
+    <img src="icon-192.png" alt="" class="logo w-20 h-20 rounded-3xl shadow-2xl shadow-blue-600/30">
     <p class="text-sm font-bold tracking-wider text-slate-300">MYLife</p>
   </div>
   <div id="auth-screen" class="hidden min-h-screen flex flex-col lg:flex-row items-center justify-center gap-6 p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
@@ -12590,6 +12590,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         el.innerHTML = row(j.kv, 'Speicher (KV) verbunden', 'KV-Bindung MYLIFE fehlt')
           + row(j.push, 'Push-Schlüssel (VAPID)', 'Schritt 1')
           + row(!!j.mail, 'E-Mail-Versand' + (j.mail ? ' über ' + (j.mail === 'resend' ? 'Resend' : 'EmailJS') : ''), 'Schritt 2')
+          + (j.mail ? row(j.mailDesign !== false, 'E-Mails im MyLife-Design', 'Schritt 2b: eigene EmailJS-Vorlage') : '')
           + row(j.cronSecret && j.cronMinutesAgo != null && j.cronMinutesAgo < 20, 'Zeitplan läuft' + (j.cronMinutesAgo != null ? ` (zuletzt vor ${j.cronMinutesAgo} Min.)` : ''), j.cronSecret ? 'Schritt 4: cron-job.org einrichten' : 'Schritt 3 + 4');
       } catch (x) { el.innerHTML = '<p class="text-[11px] text-rose-300">⚠️ /api/push antwortet nicht – die Datei functions/api/push.js ist noch nicht auf Cloudflare.</p>'; }
     }
@@ -12629,6 +12630,12 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           <p class="font-bold text-white">2. E-Mail</p>
           <p>Am einfachsten: gratis Konto auf <b>resend.com</b> mit <b>derselben E-Mail</b>, an die du die Mitteilungen willst → API Keys → Key erstellen → als <code>RESEND_API_KEY</code> eintragen. (Ohne eigene Domain schickt Resend nur an die Adresse deines Resend-Kontos – für dich reicht das.)</p>
           <p>Oder EmailJS (wie beim Login): dort unter <b>Account → Security</b> „Allow EmailJS API for non-browser applications“ einschalten, sonst kommen keine Mails.</p>
+          <p class="font-bold text-white">2b. Mails im MyLife-Design (nur bei EmailJS)</p>
+          <p>Sonst sehen die Mitteilungen aus wie die Code-Mail vom Login. Einmalig: EmailJS → <b>Email Templates</b> → <b>Create New Template</b> →</p>
+          <p>• <b>Subject</b>: <code>{{subject}}</code> &nbsp;• <b>To Email</b>: <code>{{to_email}}</code> &nbsp;• <b>From Name</b>: <code>MyLife</code></p>
+          <p>• Beim Inhalt auf <b>„Edit Content“ → „Code Editor“</b> wechseln, alles löschen und nur das hier einfügen (drei Klammern!):</p>
+          <textarea readonly rows="1" class="${IN} text-[12px] font-mono" onclick="this.select()">{{{html}}}</textarea>
+          <p>• Speichern → die <b>Template ID</b> (z. B. <code>template_ab12cd</code>) kopieren → in Cloudflare als <code>EMAILJS_NOTIFY_TEMPLATE</code> eintragen → neu deployen. Die Login-Vorlage bleibt, wie sie ist.</p>
           <p class="font-bold text-white">3. Zeitplan-Passwort</p>
           <p>Ein langes, zufälliges Wort als <code>CRON_SECRET</code> eintragen (z. B. <code>${esc(nfLoad('nfcron', '') || (function () { const v = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); nfStore('nfcron', v); return v; })())}</code>).</p>
           <p class="font-bold text-white">4. Alle 5 Minuten auslösen</p>
@@ -15901,6 +15908,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         if (!j.kv) P.push('Speicher (KV) auf Cloudflare fehlt');
         if (N.ch.push && !j.push) P.push('Push-Schlüssel (VAPID) fehlen auf Cloudflare');
         if (N.ch.email && !j.mail) P.push('E-Mail-Versand ist auf Cloudflare nicht eingerichtet');
+        if (N.ch.email && j.mail && j.mailDesign === false) P.push('E-Mails kommen noch im EmailJS-Design statt im MyLife-Design – Einrichtung, Schritt 2b');
         if (!j.cronSecret || j.cronMinutesAgo == null || j.cronMinutesAgo > 20) P.push(j.cronMinutesAgo == null ? 'Der Zeitplan (cron-job.org) hat noch nie ausgelöst – darum kommt zur eingestellten Zeit nichts, wenn MyLife zu ist' : `Der Zeitplan hat seit ${j.cronMinutesAgo} Min. nicht mehr ausgelöst – prüf deinen Job auf cron-job.org`);
         el.innerHTML = P.length ? `<div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1"><p class="text-xs font-bold text-amber-200">⚠️ Mitteilungen kommen noch nicht pünktlich</p>${P.map(x => `<p class="text-[11px] text-amber-100">• ${esc(x)}</p>`).join('')}<button onclick="setWsTab('setup')" class="mt-1 text-[11px] font-bold text-white bg-amber-600 rounded-lg px-3 py-1.5">Zur Einrichtung</button></div>`
           : `<p class="text-[11px] text-emerald-300 px-1">✅ Server bereit · Zeitplan lief vor ${j.cronMinutesAgo} Min.</p>`;
@@ -16238,6 +16246,141 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       document.body.appendChild(o);
     }
     try { QUICK_ACTIONS.push(['🏆', 'Fortschritte & Ziele', 'fortschritte ziele meilenstein erfolg erreicht', null, () => setView('progress')]); } catch (e) { }
+
+    // =====================================================================
+    //  MYLIFE V16.2 – Investment-Gewinn zählt auch bei „Ziele“ und
+    //  „Fortschritte & Ziele“ · geschlossene Capital.com-Trades übernehmen
+    // =====================================================================
+    const INV_WORDS = /trad|invest|portfolio|depot|aktie|krypto|crypto|börse|boerse|broker|capital|rendite|gewinn|profit/i;
+    const INV_MONEY = /chf|fr\.?\b|franken|€|eur|\$|usd|verdien|plus/i;
+    function invAmountOf(title) {
+      const m = String(title || '').replace(/['’]/g, '').match(/(\d+(?:[.,]\d+)?)\s*(k\b|tausend)?/i);
+      if (!m) return null; const v = pNum(m[1]) * (m[2] ? 1000 : 1); return v > 0 ? v : null;
+    }
+    // null = kein Geld-Ziel · 'auto' = automatisch verbunden · 'offer' = könnte verbunden werden
+    function invLinkKind(g) {
+      if (!g || !invAmountOf(g.title)) return null;
+      if (g.inv === false) return 'offer';
+      if (g.inv === true) return 'auto';
+      const t = g.title || '';
+      if (INV_WORDS.test(t) || (/plus/i.test(t) && INV_MONEY.test(t))) return 'auto';
+      return INV_MONEY.test(t) ? 'offer' : null;
+    }
+    function invLinkState(g) {
+      const T = invAmountOf(g.title), cur = Math.round(invProfitNow() * 100) / 100;
+      return { T, cur, pct: Math.max(0, Math.min(1, cur / T)) };
+    }
+    // Ziele aktualisieren: Fortschritt in % + automatisch erreicht, sobald der Gewinn reicht
+    function invApplyGoals() {
+      if (!currentUser) return false; let ch = false; const today = getTodayString();
+      (currentUser.goals || []).forEach(g => {
+        if (invLinkKind(g) !== 'auto') return;
+        const s = invLinkState(g), p = Math.round(s.pct * 100);
+        if (g.progress !== p) { g.progress = p; ch = true; }
+        if (p >= 100 && !g.done) { g.done = true; g.doneAt = today; (g.history = g.history || []).push({ date: today, p }); ch = true; }
+      });
+      const F = currentUser.fz;
+      if (F && Array.isArray(F.goals)) F.goals.forEach(g => {
+        if (invLinkKind(g) !== 'auto' || g.done) return;
+        if (invLinkState(g).pct >= 1) { g.done = true; g.doneAt = today; ch = true; }
+      });
+      return ch;
+    }
+    function invGoalLink(where, id, on) {
+      const L = where === 'fz' ? fz().goals : (currentUser.goals || []), g = L.find(x => x.id === id); if (!g) return;
+      g.inv = !!on; if (!on && where !== 'fz') { g.done = false; } saveUserData();
+      if (where === 'fz' || !document.getElementById('view-progress').classList.contains('hidden')) renderFzView(); else renderDashboard();
+    }
+    const invLine = (g, where) => {
+      const k = invLinkKind(g); if (!k) return '';
+      if (k === 'offer') return `<button onclick="event.stopPropagation();invGoalLink('${where}','${g.id}',true)" class="text-[10px] font-bold text-blue-300 underline">📈 mit Investment-Gewinn verbinden</button>`;
+      const s = invLinkState(g);
+      return `<p class="text-[11px] text-slate-300">📈 Investment-Gewinn: <b class="${s.cur > 0 ? 'text-emerald-300' : s.cur < 0 ? 'text-rose-300' : 'text-white'}">${s.cur >= 0 ? '+' : ''}${fmtNum(s.cur, 2)}</b> von ${fmtNum(s.T, 2)} CHF · ${Math.round(s.pct * 100)} % <button onclick="event.stopPropagation();invGoalLink('${where}','${g.id}',false)" class="text-[10px] text-slate-500 underline">trennen</button></p>`;
+    };
+    goalsHTML = (function (orig) {
+      return function (px) {
+        try { invApplyGoals(); } catch (e) { }
+        let h = orig(px);
+        (currentUser.goals || []).forEach(g => {
+          const l = invLine(g, 'goal'); if (!l) return;
+          const mark = `<div class="flex items-center gap-2"><button onclick="goalStep('${g.id}',-10)"`;
+          if (invLinkKind(g) === 'auto') h = h.replace(new RegExp(`<div class="flex items-center gap-2"><button onclick="goalStep\\('${g.id}',-10\\)"[\\s\\S]*?<\\/button><\\/div>`), `<div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${g.done ? 'bg-emerald-500' : 'bg-blue-500'}" style="width:${g.progress || 0}%"></div></div>${l}`);
+          else h = h.replace(mark, l + mark);
+        });
+        return h;
+      };
+    })(goalsHTML);
+    fzGoalCard = (function (orig) {
+      return function (g) {
+        const h = orig(g), l = invLine(g, 'fz'); if (!l) return h;
+        return h.replace(/(<div class="rounded-full bg-slate-800 overflow-hidden" style="height:8px">)/, l + '$1');
+      };
+    })(fzGoalCard);
+    renderFzView = (function (orig) { return function () { try { if (invApplyGoals()) saveUserData(); } catch (e) { } return orig(); }; })(renderFzView);
+    // Nach jedem Speichern (z. B. Position geschlossen) Ziele sofort nachziehen
+    saveUserData = (function (orig) { return function () { try { invApplyGoals(); } catch (e) { } return orig.apply(this, arguments); }; })(saveUserData);
+    closePosition = (function (orig) {
+      return async function (id) {
+        const n = ((currentUser.stocks || {}).closed || []).length;
+        const r = await orig.apply(this, arguments);
+        const C = (currentUser.stocks || {}).closed || [];
+        if (C.length > n) {
+          const p = C[C.length - 1], reached = [];
+          (currentUser.goals || []).concat((currentUser.fz && currentUser.fz.goals) || []).forEach(g => { if (invLinkKind(g) === 'auto' && g.done && g.doneAt === getTodayString()) reached.push(g.title); });
+          try { pgStore('stocks').goals.forEach(g => { const s = pgGoalState('stocks', g); if (s.fromHist && s.pct >= 1) reached.push(g.title); }); } catch (e) { }
+          try { nfToast(`${p.symbol} geschlossen: ${(+p.realized >= 0 ? '+' : '') + fmtNum(+p.realized || 0, 2)} CHF`, reached.length ? '🎉 Ziel erreicht: ' + [...new Set(reached)].slice(0, 2).join(', ') : `Zählt jetzt bei deinen Zielen · Total ${fmtNum(invProfitNow(), 2)} CHF`, 'stocks', 'portfolio'); } catch (e) { }
+        }
+        return r;
+      };
+    })(closePosition);
+
+    // Ziele aus dem Tool „Ziele“ erscheinen auch unter Fortschritte & Ziele
+    fzAllMiles = (function (orig) {
+      return function () {
+        const list = orig();
+        (currentUser.goals || []).filter(g => g.done).forEach(g => {
+          const h = (g.history || []).filter(x => x.p >= 100).pop();
+          list.push({ kind: 'zgoal', id: g.id, title: g.title, date: g.doneAt || (h && h.date) || g.due || getTodayString(), since: g.createdAt ? new Date(g.createdAt).toISOString().slice(0, 10) : null, src: invLinkKind(g) === 'auto' ? '📈 Ziel · Investment' : '🎯 Ziele' });
+        });
+        return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      };
+    })(fzAllMiles);
+    renderFzView = (function (orig) {
+      return function () {
+        const r = orig(); const el = document.getElementById('view-progress'); if (!el) return r;
+        const open = (currentUser.goals || []).filter(g => !g.done); if (!open.length) return r;
+        const h3 = [...el.querySelectorAll('h3')].find(x => /Meine Ziele/.test(x.textContent)); const box = h3 && h3.closest('.glass'); if (!box) return r;
+        const p = box.querySelector(':scope > p'); if (p) p.remove();
+        box.insertAdjacentHTML('beforeend', `<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500 pt-1">Aus dem Tool „Ziele“</p><div class="space-y-2">${open.map(g => `<div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+          <p class="text-sm font-bold text-white">${esc(g.title)}</p>
+          <div class="rounded-full bg-slate-800 overflow-hidden" style="height:8px"><div class="rounded-full bg-blue-500" style="height:8px;width:${g.progress || 0}%"></div></div>
+          ${invLine(g, 'goal')}<p class="text-[11px] text-slate-400">${g.progress || 0} %${g.due ? ' · bis ' + fzDateTxt(g.due) : ''}</p></div>`).join('')}</div>`);
+        const t = [...el.querySelectorAll('p')].find(x => /OFFEN|Offen/.test(x.textContent) && x.nextElementSibling); if (t) t.nextElementSibling.textContent = (+t.nextElementSibling.textContent || 0) + open.length;
+        return r;
+      };
+    })(renderFzView);
+    // ---------- Geschlossene Trades von Capital.com automatisch in den Verlauf ----------
+    function capImportClosed(list) {
+      if (!Array.isArray(list) || !list.length || !currentUser.stocks) return 0;
+      const st = currentUser.stocks; st.closed = st.closed || [];
+      const have = new Set(st.closed.map(p => String(p.id))); let n = 0;
+      list.forEach(t => {
+        const id = 'cap:' + t.ref; if (!t.ref || have.has(id) || !isFinite(+t.pnl)) return;
+        const pnl = Math.round(+t.pnl * 100) / 100, day = String(t.date || '').slice(0, 10) || getTodayString();
+        // schon von Hand als geschlossen eingetragen? (gleicher Tag, fast gleicher Betrag) → nicht doppelt zählen
+        if (st.closed.some(p => !String(p.id).startsWith('cap:') && p.closedAt === day && Math.abs((+p.realized || 0) - pnl) <= Math.max(0.5, Math.abs(pnl) * 0.05))) return;
+        st.closed.push({ id, symbol: t.name || 'Capital.com', closedAt: day, realized: pnl, realizedPct: null, src: 'capital', currency: t.currency || '' });
+        have.add(id); n++;
+      });
+      if (n) { saveUserData(); try { invGoalsRefresh(); } catch (e) { } }
+      return n;
+    }
+    trLoadCap = (function (orig) {
+      return async function () { const r = await orig.apply(this, arguments); try { if (trCap && trCap.ok && trCap.closed) { const n = capImportClosed(trCap.closed); if (n) nfToast('Capital.com', `${n} geschlossene${n === 1 ? 'r Trade' : ' Trades'} übernommen – zählen jetzt bei deinen Zielen.`, 'stocks', 'portfolio'); } } catch (e) { } return r; };
+    })(trLoadCap);
+    try { const z = document.createElement('style'); z.textContent = '.fz-zoom{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}'; document.head.appendChild(z); } catch (e) { }
+    fzZoom = (function (orig) { return function (k, id) { orig(k, id); const o = document.body.lastElementChild; if (o && o.querySelector('img') && !o.id) o.classList.add('fz-zoom'); }; })(fzZoom);
+
 </script>
 
 <script>
