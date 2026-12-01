@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.2">
+  <meta name="mylife-build" content="16.3">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.2';
+      var BUILD = '16.3';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -15706,7 +15706,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (run !== kscRun) return;
       kscAt = new Date(); kscDraw();
       // kurze Zeiträume automatisch aktuell halten, solange der Tab offen ist
-      if (['15m', '1h'].includes(tf)) kscTimer = setTimeout(() => { if (document.getElementById('ksc-list') && document.visibilityState !== 'hidden') kscStart(false); }, 120000);
+      kscTimer = setTimeout(() => { if (document.getElementById('ksc-list') && document.visibilityState !== 'hidden') kscStart(false); }, ['15m', '1h'].includes(tf) ? 60000 : tf === '4h' ? 180000 : 600000);
     }
     function kscDraw() {
       const el = document.getElementById('ksc-list'), stEl = document.getElementById('ksc-status'); if (!el) return;
@@ -15742,14 +15742,14 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           return head + `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full flex items-center gap-2 px-2.5 py-2 text-left active:bg-slate-800" style="border-bottom:1px solid rgba(51,65,85,.55)">
             <span class="text-sm">${KSC_EMO[kscClassOf(x.sym)] || '•'}</span>
             <span class="min-w-0 flex-1"><span class="block text-[13px] font-bold text-white truncate">${esc(kscName(x.sym))}</span></span>
-            <span class="text-[12px] font-bold text-emerald-300 tabular-nums">+${fmtNum(x.pastP * 100, Math.abs(x.pastP) < 0.01 ? 2 : 1)} %</span>
+            <span class="text-[12px] font-bold text-emerald-300 tabular-nums">+${fmtNum(x.pastP * 100, Math.abs(x.pastP) < 0.01 ? 2 : 1)} %</span>${x.R.d && x.R.d.circle ? srCircle(x.R.d.circle) : ''}
             <span class="text-center text-[10px] font-bold py-0.5 rounded-md border ${t[1]}" style="width:78px;flex:none">${t[0]}</span></button>`;
         }
         const M = x.R.M, b = B[x.R.d.act] || B.NA, cls = kscClassOf(x.sym), ch = Math.round(M.pUp * 100);
         return `<button onclick="kscOpen('${esc(x.sym)}')" class="w-full flex items-center gap-2 px-2.5 py-2 text-left active:bg-slate-800" style="border-bottom:1px solid rgba(51,65,85,.55)">
           <span class="text-sm">${KSC_EMO[cls] || '•'}</span>
           <span class="min-w-0 flex-1"><span class="block text-[13px] font-bold text-white truncate">${esc(kscName(x.sym))}</span></span>
-          <span class="text-[10px] text-slate-500 tabular-nums">${ch} %</span>
+          ${x.R.d && x.R.d.sr ? `<span class="text-[11px] tabular-nums ${trCls(x.R.d.sr.chgK)}">${srP(x.R.d.sr.chgK)}</span>${srCircle(x.R.d.circle)}` : `<span class="text-[10px] text-slate-500 tabular-nums">${ch} %</span>`}
           <span class="text-center text-[11px] font-bold py-0.5 rounded-md border ${b[1]}" style="width:78px;flex:none">${b[0]}</span>
         </button>`;
       }).join('');
@@ -16380,6 +16380,306 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     })(trLoadCap);
     try { const z = document.createElement('style'); z.textContent = '.fz-zoom{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}'; document.head.appendChild(z); } catch (e) { }
     fzZoom = (function (orig) { return function (k, id) { orig(k, id); const o = document.body.lastElementChild; if (o && o.querySelector('img') && !o.id) o.classList.add('fz-zoom'); }; })(fzZoom);
+
+
+    // =====================================================================
+    //  MYLIFE V16.3 – Signale passen zum echten Kursverlauf (jeder Zeitraum)
+    //  · Unterstützung / Widerstand · Ampel-Kreise im Live-Trader
+    //  · Gewinn/Verlust manuell nachtragen · Zeit bis zum Schlafen
+    // =====================================================================
+    // Kurzfristige Prognose folgt stärker dem aktuellen Trend (vorher dominierte der 10-Jahres-Trend → „Kaufen“, obwohl es fiel)
+    try { Object.assign(TR_HZ['15m'], { 2: 0.8 }); Object.assign(TR_HZ['1h'], { 2: 0.7 }); Object.assign(TR_HZ['4h'], { 2: 0.55 }); Object.assign(TR_HZ['1d'], { 2: 0.35 }); } catch (e) { }
+    // Wie viele Kerzen = „gerade“? 15 Min → letzte Stunde, 1 h → letzte 4 h, 4 h → letzter Tag, 24 h → letzte Woche …
+    const SR_LOOK = { '15m': [4, 'letzte Stunde'], '1h': [4, 'letzte 4 Stunden'], '4h': [6, 'letzter Tag'], '1d': [5, 'letzte Woche'], '1w': [4, 'letzter Monat'], '1M': [3, 'letzte 3 Monate'], '1y': [12, 'letztes Jahr'] };
+    const SR_NEAR = { eng: 0.35, normal: 0.6, weit: 1 };
+    function srOpts() { const T = trState(); if (!SR_NEAR[T.srNear]) T.srNear = 'normal'; if (!Array.isArray(T.sigTfs) || !T.sigTfs.length) T.sigTfs = ['15m', '1h', '4h', '1d', '1w']; return T; }
+    function srAtr(c, p = 14) {
+      const n = c.length; if (n < 2) return 0; let s = 0, k = 0;
+      for (let i = Math.max(1, n - p); i < n; i++) { s += Math.max(c[i].high - c[i].low, Math.abs(c[i].high - c[i - 1].close), Math.abs(c[i].low - c[i - 1].close)); k++; }
+      return s / k;
+    }
+    // Unterstützung = nächstes Tief darunter, Widerstand = nächstes Hoch darüber (aus Wendepunkten der letzten ~150 Kerzen)
+    function srLevels(c, atr) {
+      const n = c.length, from = Math.max(3, n - 150), p = c[n - 1].close, lows = [], highs = [];
+      for (let i = from; i < n - 2; i++) {
+        let lo = true, hi = true;
+        for (let j = i - 3; j <= Math.min(n - 1, i + 3); j++) { if (j === i) continue; if (c[j].low < c[i].low) lo = false; if (c[j].high > c[i].high) hi = false; }
+        if (lo) lows.push(c[i].low); if (hi) highs.push(c[i].high);
+      }
+      const win = c.slice(-Math.min(n, 60));
+      const minL = Math.min(...win.map(x => x.low)), maxH = Math.max(...win.map(x => x.high));
+      // mehrfach getestete Zonen sind stärker
+      const strength = (arr, v) => arr.filter(x => Math.abs(x - v) <= atr * 0.5).length;
+      const below = lows.filter(x => x <= p).sort((a, b) => b - a), above = highs.filter(x => x >= p).sort((a, b) => a - b);
+      // kein Hoch darüber = Ausbruch (Widerstand liegt noch nicht fest) · kein Tief darunter = fällt ins Leere
+      const sup = below.length ? below[0] : Math.min(minL, p) < p - atr ? Math.min(minL, p) : p - 2 * atr;
+      const res = above.length ? above[0] : Math.max(maxH, p) > p + atr ? Math.max(maxH, p) : p + 2 * atr;
+      return { sup, res, supN: Math.max(1, strength(lows, sup)), resN: Math.max(1, strength(highs, res)), newHigh: !above.length, newLow: !below.length };
+    }
+    function srAnalyze(c, tf) {
+      const n = c.length; if (n < 30) return null;
+      const cl = c.map(x => x.close), p = cl[n - 1], [k, kTxt] = SR_LOOK[tf] || [4, 'zuletzt'];
+      const e9 = trEma(cl, 9), e21 = trEma(cl, 21), atr = srAtr(c) || p * 0.002, rsi = trRsi(cl), rsiPrev = trRsi(cl.slice(0, -1));
+      const L = srLevels(c, atr), near = SR_NEAR[srOpts().srNear];
+      const chgK = cl[n - 1 - Math.min(k, n - 1)] ? p / cl[n - 1 - Math.min(k, n - 1)] - 1 : 0, chg1 = p / cl[n - 2] - 1;
+      const slope9 = e9[n - 1] / e9[n - 4] - 1;
+      const trend = e9[n - 1] > e21[n - 1] && chgK > 0 && slope9 > 0 ? 'up' : e9[n - 1] < e21[n - 1] && chgK < 0 && slope9 < 0 ? 'down' : chgK > 0 && slope9 > 0 ? 'up' : chgK < 0 && slope9 < 0 ? 'down' : 'side';
+      const last = c[n - 1], prev = c[n - 2];
+      const turnUp = last.close > last.open && last.close > prev.close && (rsiPrev == null || rsi >= rsiPrev);
+      const turnDown = last.close < last.open && last.close < prev.close && (rsiPrev == null || rsi <= rsiPrev);
+      const dSup = (p - L.sup) / atr, dRes = (L.res - p) / atr;
+      const zone = !L.newLow && dSup <= near && dSup <= dRes ? 'support' : !L.newHigh && dRes <= near ? 'resistance' : 'mid';
+      return { tf, p, k, kTxt, chgK, chg1, trend, rsi, atr, e9: e9[n - 1], e21: e21[n - 1], turnUp, turnDown, zone, dSup, dRes,
+        supPct: L.sup / p - 1, resPct: L.res / p - 1, oversold: rsi != null && rsi < 32, overbought: rsi != null && rsi > 68, hot: rsi != null && rsi > 80, ...L };
+    }
+    const srP = v => (v > 0 ? '+' : '') + fmtNum(v * 100, Math.abs(v) < 0.01 ? 2 : 1) + ' %';
+    // Entscheidung, die IMMER zum aktuellen Verlauf passt: „Kaufen“ nur, wenn es steigt oder an der Unterstützung nach oben dreht
+    function srDecide(A, M) {
+      if (!A) return trDecide(M);
+      const notes = [], mv = `${A.trend === 'up' ? '📈 Steigt' : A.trend === 'down' ? '📉 Fällt' : '↔️ Seitwärts'}: ${srP(A.chgK)} (${A.kTxt}), letzte Kerze ${srP(A.chg1)}`;
+      const lv = `🧱 Unterstützung ${A.newLow ? 'keine darunter (neues Tief)' : `${trF(A.sup)} (${srP(A.supPct)})${A.supN > 1 ? ` · ${A.supN}× getestet` : ''}`} · Widerstand ${A.newHigh ? 'keiner darüber (neues Hoch)' : `${trF(A.res)} (${srP(A.resPct)})${A.resN > 1 ? ` · ${A.resN}× getestet` : ''}`}`;
+      let act = 'HALTEN', circle = 'yellow', label = '🟡 Abwarten', why = '', entry = A.p, stop = A.sup - A.atr * 0.5, target = A.res;
+      if (A.zone === 'support') {
+        if (A.turnUp || A.trend === 'up') { act = 'KAUFEN'; circle = 'green'; label = '🟢 Kaufen – an der Unterstützung'; why = `Kurs liegt an der Unterstützung und dreht nach oben${A.oversold ? ' (ausgeschöpft: RSI ' + fmtNum(A.rsi, 0) + ')' : ''}. Guter Einstieg mit kleinem Risiko.`; }
+        else { label = A.oversold ? '🟡 Gleich Kaufzone – ausgeschöpft' : '🟡 An Unterstützung – noch fallend'; why = `Kurs ist an der Unterstützung, fällt aber noch${A.oversold ? ' und ist ausgeschöpft (RSI ' + fmtNum(A.rsi, 0) + ')' : ''}. Kaufen, sobald eine grüne Kerze schliesst – nicht ins fallende Messer greifen.`; entry = A.sup; }
+      } else if (A.zone === 'resistance') {
+        if (A.turnDown || A.overbought || A.trend !== 'up') { act = 'VERKAUFEN'; circle = 'red'; label = '🔴 Raus – am Widerstand'; why = `Kurs stösst an den Widerstand${A.overbought ? ' und ist ausgereizt (RSI ' + fmtNum(A.rsi, 0) + ')' : ''}${A.turnDown ? ' und dreht nach unten' : ''}. Gewinne mitnehmen, nicht neu kaufen.`; }
+        else { act = 'HALTEN'; circle = 'yellow'; label = '🟠 Nahe Widerstand'; why = 'Steigt noch, ist aber kurz vor dem Widerstand. Wer drin ist: halten mit engem Stop. Neu kaufen erst, wenn er klar darüber schliesst.'; }
+      } else if (A.trend === 'up') {
+        if (A.newHigh && !A.hot) { act = 'KAUFEN'; circle = 'green'; label = '🟢 Kaufen – Ausbruch nach oben'; why = `Steigt auf ein neues Hoch – kein Widerstand mehr darüber. Stop knapp unter ${trF(Math.max(A.sup, A.e21))}.`; stop = Math.max(A.sup, A.e21) - A.atr * 0.3; target = A.p + 2 * A.atr; }
+        else if (A.hot) { label = '🟡 Steigt, aber überhitzt'; why = `Steigt, ist aber überkauft (RSI ${fmtNum(A.rsi, 0)}). Besser Rücksetzer Richtung ${trF(Math.max(A.sup, A.e21))} abwarten.`; entry = Math.max(A.sup, A.e21); }
+        else if (!A.newHigh && A.dRes < 1.2) { label = '🟡 Steigt – Widerstand nah'; why = `Steigt, aber bis zum Widerstand ist nur noch ${srP(A.resPct)} Luft. Zu wenig Platz für einen guten Trade.`; }
+        else { act = 'KAUFEN'; circle = 'green'; label = '🟢 Kaufen – Aufwärtstrend'; why = `Steigt sauber über dem 21er-Schnitt, bis zum Widerstand ist noch ${srP(A.resPct)} Platz.`; stop = Math.max(A.sup, A.e21) - A.atr * 0.3; }
+      } else if (A.trend === 'down') {
+        act = 'VERKAUFEN'; circle = 'red'; label = '🔴 Nicht kaufen – fällt';
+        why = A.newLow ? `Fällt auf ein neues Tief – darunter gibt es keine Unterstützung. Nicht ins fallende Messer greifen.${A.oversold ? ' Schon stark gefallen – Short nicht mehr jagen.' : ''}` : `Fällt unter dem 21er-Schnitt. Nächste Unterstützung ${trF(A.sup)} (${srP(A.supPct)}) – dort neu prüfen.${A.oversold ? ' Schon stark gefallen – Short nicht mehr jagen.' : ''}`; entry = A.sup;
+      } else { why = 'Kein klarer Trend. Warten, bis der Kurs an die Unterstützung (Kauf) oder an den Widerstand (Raus) kommt.'; entry = A.sup; }
+      notes.push(mv, lv, (circle === 'green' ? '✅ ' : circle === 'red' ? '⛔ ' : '⏳ ') + why);
+      if (A.rsi != null) notes.push(`📊 RSI ${fmtNum(A.rsi, 0)}${A.oversold ? ' – ausgeschöpft nach unten' : A.overbought ? ' – ausgereizt nach oben' : ''}`);
+      const side = act === 'KAUFEN' ? 'LONG' : act === 'VERKAUFEN' && A.trend === 'down' && !A.oversold ? 'SHORT' : 'KEINS';
+      const own = act === 'KAUFEN' ? 'Halten' : act === 'VERKAUFEN' ? 'Raus / absichern' : 'Halten mit Stop';
+      const fresh = act === 'KAUFEN' ? 'Kaufen' : act === 'VERKAUFEN' ? 'Nicht kaufen' : 'Abwarten';
+      return { act, label, side, notes, entry, own, fresh, circle, why, stop, target, sr: A };
+    }
+    trAnalyzeTf = (function (orig) {
+      return async function (sym, tf, drift, ttl) {
+        const R = await orig.apply(this, arguments);
+        if (R && R.srAt === R.at) return R;
+        try {
+          const src = tf === '1y' ? '1M' : tf, c = src === '1M' && drift && drift.months ? drift.months : await trCandles(sym, src, ttl || 120000);
+          const A = srAnalyze(c, tf); R.sr = A; R.d = srDecide(A, R.M); R.srAt = R.at;
+          if (A) trPrices[sym] = A.p;
+        } catch (e) { }
+        return R;
+      };
+    })(trAnalyzeTf);
+    const srCircle = (c, big) => `<span style="display:inline-block;width:${big ? 16 : 12}px;height:${big ? 16 : 12}px;border-radius:50%;flex:none;background:${c === 'green' ? '#10b981' : c === 'red' ? '#f43f5e' : c === 'yellow' ? '#f59e0b' : '#334155'};box-shadow:0 0 ${big ? 10 : 6}px ${c === 'green' ? 'rgba(16,185,129,.7)' : c === 'red' ? 'rgba(244,63,94,.7)' : c === 'yellow' ? 'rgba(245,158,11,.5)' : 'transparent'}"></span>`;
+
+    // ---------- Empfehlung: „Warum?“ mit Prozent + Unterstützung/Widerstand ----------
+    // Sicherheits-Stufe im Scanner an die Ampel koppeln (rot ist nie „sicher“)
+    kscSafety = (function (orig) { return function (list) { orig(list); list.forEach(x => { const c = x.R && x.R.d && x.R.d.circle; if (c === 'red') x.tier = 1; else if (c === 'yellow' && x.tier === 3) x.tier = 2; else if (c === 'green' && x.tier === 1) x.tier = 2; }); }; })(kscSafety);
+    trShowRec = (function (orig) {
+      return function () {
+        orig();
+        const T = trState(), el = document.getElementById('tr-rec'), R = trModels[T.symbol + ':' + T.tf]; if (!el || !R || !R.d || !R.d.sr) return;
+        const D = R.d, A = D.sr, box = el.firstElementChild; if (!box) return;
+        // Kopfzeile: Ampel + Grund
+        const lbl = box.querySelector('p.text-xl'); if (lbl) lbl.innerHTML = `<span class="inline-flex items-center gap-2">${srCircle(D.circle, true)}${esc(D.label.replace(/^[^\s]+\s/, ''))}</span>`;
+        // alte Modell-Zeilen (Prognose %, Chance, Long/Short, Rückblick) entfernen – sie konnten dem echten Verlauf widersprechen
+        [...box.querySelectorAll('p')].forEach(p => { if (/^(💰|🎯|↕️|📊 Rückblick)/.test(p.textContent.trim())) p.remove(); });
+        const sim = T.sim, cur = (trMeta[T.symbol] || {}).currency || '', up = D.target / A.p - 1, dn = D.stop / A.p - 1, rr = dn < 0 ? up / -dn : null;
+        const grid = box.querySelector('.grid.grid-cols-2');
+        if (grid && D.act === 'VERKAUFEN') grid.insertAdjacentHTML('afterend', `<p class="text-xs text-slate-200">💰 Mit <b>${fmtNum(sim, 2)} ${esc(cur)}</b> drin: ${A.zone === 'resistance' ? `jetzt raus sichert den Gewinn – am Widerstand dreht es oft.` : `bis zur nächsten Unterstützung drohen noch <b class="text-rose-300">${srP(A.supPct)}</b> (≈ ${fmtNum(sim * Math.min(0, A.supPct), 2)}).`}</p>`);
+        else if (grid) grid.insertAdjacentHTML('afterend', `<p class="text-xs text-slate-200">💰 Mit <b>${fmtNum(sim, 2)} ${esc(cur)}</b>: bis zum ${A.newHigh ? 'nächsten Ziel' : 'Widerstand'} <b class="text-emerald-300">${srP(up)}</b> (≈ +${fmtNum(sim * Math.max(0, up), 2)}) · bis zum Stop <b class="text-rose-300">${srP(dn)}</b> (≈ ${fmtNum(sim * Math.min(0, dn), 2)})${rr ? ` · Chance/Risiko <b class="${rr >= 2 ? 'text-emerald-300' : rr >= 1 ? 'text-amber-300' : 'text-rose-300'}">1 : ${fmtNum(rr, 1)}</b>` : ''}</p>`);
+        // Prognose-Zeilen, die dem Trend widersprechen könnten, durch die echten Zahlen ersetzen
+        const lv = box.querySelector('.grid.grid-cols-3'); if (lv) lv.remove();
+        box.insertAdjacentHTML('beforeend', `<div class="grid grid-cols-3 gap-2 pt-1">
+            <div><p class="text-[10px] text-slate-400">${D.act === 'VERKAUFEN' ? 'Neu prüfen bei' : 'Einstieg'}</p><p class="text-xs font-bold tabular-nums text-white">${trF(D.entry)}</p></div>
+            <div><p class="text-[10px] text-slate-400">Ziel = Widerstand</p><p class="text-xs font-bold tabular-nums text-violet-300">${trF(D.target)}</p></div>
+            <div><p class="text-[10px] text-slate-400">Stop-Loss</p><p class="text-xs font-bold tabular-nums text-rose-300">${trF(D.stop)}</p></div></div>
+          <p class="text-[10px] text-slate-500">Aktualisiert ${new Date(R.at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} mit dem aktuellen Kurs ${trF(A.p)}.</p>`);
+        try { trDrawLines(); } catch (e) { }
+      };
+    })(trShowRec);
+    // Unterstützung (grün) und Widerstand (rot) im Chart einzeichnen
+    trDrawLines = (function (orig) {
+      return function () {
+        orig(); if (!trSeries) return;
+        const T = trState(), R = trModels[T.symbol + ':' + T.tf], A = R && R.d && R.d.sr; if (!A) return;
+        try {
+          trLines.push(trSeries.createPriceLine({ price: A.sup, color: '#10b981', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: 'Unterstützung' }));
+          trLines.push(trSeries.createPriceLine({ price: A.res, color: '#f43f5e', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: 'Widerstand' }));
+        } catch (e) { }
+      };
+    })(trDrawLines);
+
+    // ---------- Alle Zeiträume: Ampel + echte Bewegung ----------
+    trAllTf = async function (sym, drift) {
+      const el = document.getElementById('tr-all'); if (!el) return;
+      const tfs = TR_TF.map(x => x[0]);
+      const rows = await Promise.all(tfs.map(tf => trAnalyzeTf(sym, tf, drift, ['15m', '1h'].includes(tf) ? 60000 : 300000).catch(() => null)));
+      if (sym !== trState().symbol || !document.getElementById('tr-all')) return;
+      const T = trState();
+      el.innerHTML = `<div class="p-3 rounded-2xl border border-slate-800 bg-slate-950/70 space-y-1"><p class="text-xs font-bold text-white">🗓️ Alle Zeiträume – jetzt</p>
+        ${rows.map((r, i) => { const tf = tfs[i]; if (!r || !r.d) return ''; const A = r.d.sr; return `<button onclick="trdSet('tf','${tf}')" class="w-full flex items-center gap-2 py-1.5 text-left" style="border-bottom:1px solid rgba(51,65,85,.55)${T.tf === tf ? ';background:rgba(37,99,235,.12)' : ''}">
+          ${srCircle(r.d.circle || (r.d.act === 'KAUFEN' ? 'green' : r.d.act === 'VERKAUFEN' ? 'red' : 'yellow'))}
+          <span class="text-[11px] text-slate-300" style="width:3.6rem;flex:none">${trTfLabel(tf)}</span>
+          <span class="flex-1 min-w-0 text-[11px] font-bold ${TR_ACT[r.d.act][0]} truncate">${esc(r.d.label.replace(/^[^\s]+\s/, ''))}</span>
+          <span class="text-[11px] tabular-nums ${A ? trCls(A.chgK) : 'text-slate-500'}" style="flex:none">${A ? srP(A.chgK) : '–'}</span></button>`; }).join('')}
+        <p class="text-[10px] text-slate-500">Prozent = echte Veränderung gerade eben (15 Min: letzte Stunde · 1 h: letzte 4 h · 4 h: letzter Tag · 24 h: letzte Woche …). Grün nur, wenn es steigt oder an der Unterstützung nach oben dreht.</p></div>`;
+    };
+
+    // ---------- Meine verfolgten Werte: Ampel-Kreise pro Zeitraum ----------
+    trWatchOne = async function (sym, force) {
+      const T = srOpts(), old = trWatchRes[sym];
+      if (!force && old && Date.now() - old.at < 55000 && T.sigTfs.every(tf => old.tf[tf])) return old;
+      const drift = await trLongDrift(sym).catch(() => null), tf = {};
+      await Promise.all(T.sigTfs.map(async x => { try { tf[x] = await trAnalyzeTf(sym, x, drift, ['15m', '1h'].includes(x) ? 55000 : 240000); } catch (e) { } }));
+      const r = { sym, tf, mid: tf['1d'] || tf[T.sigTfs[0]], lng: tf['1M'] || tf['1w'] || tf[T.sigTfs[T.sigTfs.length - 1]], at: Date.now() };
+      trWatchRes[sym] = r; return r;
+    };
+    function trWatchCfg() {
+      const T = srOpts(), chip = (on, fn, l) => `<button onclick="${fn}" class="px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${on ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
+      return `<div class="space-y-1.5 pb-2" style="border-bottom:1px solid rgba(51,65,85,.55)">
+        <div class="flex gap-1 overflow-x-auto pb-0.5">${TR_TF.filter(x => x[0] !== '1y').map(([k, l]) => chip(T.sigTfs.includes(k), `trSigTf('${k}')`, l)).join('')}</div>
+        <div class="flex items-center gap-1 flex-wrap text-[11px] text-slate-400">Als „an der Unterstützung/am Widerstand“ zählt: ${[['eng', 'sehr nah'], ['normal', 'nah'], ['weit', 'etwas weiter']].map(([k, l]) => chip(T.srNear === k, `trSigNear('${k}')`, l)).join('')}</div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-300">${v11Switch(T.notify, 'trdNotify()', 'Benachrichtigung')} Melden, wenn ein Kreis grün (kaufen) oder rot (raus) wird</div></div>`;
+    }
+    function trSigTf(k) { const T = srOpts(); T.sigTfs = T.sigTfs.includes(k) ? T.sigTfs.filter(x => x !== k) : TR_TF.map(x => x[0]).filter(x => x === k || T.sigTfs.includes(x)); if (!T.sigTfs.length) T.sigTfs = [k]; saveUserData(); trRenderWatch(true); }
+    function trSigNear(k) { const T = srOpts(); T.srNear = k; Object.keys(trModels).forEach(x => delete trModels[x]); Object.keys(trWatchRes).forEach(x => delete trWatchRes[x]); saveUserData(); trRenderWatch(true); try { trRefresh(false); } catch (e) { } }
+    function trdSymTf(s, tf) { const T = trState(); T.symbol = s; T.tf = tf; saveUserData(); renderWorkspace(); }
+    trRenderWatch = async function (force) {
+      const el = document.getElementById('tr-watch'), T = srOpts(); if (!el) return;
+      const add = `<div class="flex gap-2 pt-1"><input id="trw-q" placeholder="＋ Wert eintippen, z. B. Gold, Nestlé, ETH, EUR/CHF" onkeydown="if(event.key==='Enter')trWatchAdd()" class="${IN} text-sm"><button onclick="trWatchAdd()" class="px-3 ${v11Btn}">＋</button></div><div id="trw-sres"></div>`;
+      if (!T.watch.length) { el.innerHTML = trWatchCfg() + '<p class="text-[11px] text-slate-500 pt-2">Noch nichts verfolgt. Tippe oben beim Chart auf „☆ Verfolgen“ oder gib unten einen Wert ein.</p>' + add; return; }
+      if (force || !el.querySelector('[data-trw]')) el.innerHTML = trWatchCfg() + `<div class="pt-1">${T.watch.map(s => `<div data-trw="1" id="${trWid(s)}" class="py-2 text-[11px] text-slate-400" style="border-bottom:1px solid rgba(51,65,85,.55)">${esc(trLabel(s))} …</div>`).join('')}</div>` + add
+        + `<p class="text-[10px] text-slate-500 pt-1">🟢 kaufen (steigt / dreht an der Unterstützung) · 🟡 abwarten · 🔴 nicht kaufen bzw. raus (fällt / am Widerstand). Aktualisiert sich jede Minute. Kreis antippen = Chart in diesem Zeitraum.</p>`;
+      await Promise.all(T.watch.map(async s => {
+        const box = document.getElementById(trWid(s)); if (!box) return;
+        try {
+          const r = await trWatchOne(s, force), main = r.tf[T.tf] || r.tf[T.sigTfs[0]], A = main && main.d && main.d.sr;
+          const nm = TR_NAMES[s] || KSC_NAMES[s] || (trMeta[s] && trMeta[s].name) || s, cur = (trMeta[s] || {}).currency || '';
+          box.innerHTML = `<div class="flex items-center gap-2"><button onclick="trdSym('${esc(s)}')" class="flex-1 min-w-0 text-left"><p class="text-[13px] font-bold text-white truncate">${esc(nm)}</p>
+              <p class="text-[11px] text-slate-400 tabular-nums">${A ? trF(A.p) + ' ' + esc(cur) : ''} ${A ? `<span class="${trCls(A.chgK)}">${srP(A.chgK)}</span> <span class="text-slate-500">(${A.kTxt}, ${trTfLabel(main.tf)})</span>` : ''}</p></button>
+              <button onclick="trdUnwatch('${esc(s)}')" class="px-2 py-1 rounded-lg text-[11px] bg-slate-800 text-slate-300">✕</button></div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 pt-1.5">${T.sigTfs.map(tf => { const x = r.tf[tf]; return `<button onclick="trdSymTf('${esc(s)}','${tf}')" class="inline-flex items-center gap-1 text-[10px] text-slate-300">${srCircle(x && x.d ? x.d.circle : '')}${trTfLabel(tf)}</button>`; }).join('')}</div>
+            ${main && main.d ? `<p class="text-[11px] pt-1 ${TR_ACT[main.d.act][0]}">${esc(main.d.label)} <span class="text-slate-400">– ${esc(main.d.why || '')}</span></p>` : ''}`;
+          T.sigTfs.forEach(tf => { if (r.tf[tf]) trSignal(s, r.tf[tf]); });
+        } catch (e) { box.innerHTML = `<p class="text-[11px] text-rose-300">${esc(trLabel(s))}: ${esc(e.message)}</p>`; }
+      }));
+    };
+    async function trWatchAdd() {
+      const q = ((document.getElementById('trw-q') || {}).value || '').trim(), el = document.getElementById('trw-sres'); if (!q || !el) return;
+      el.innerHTML = '<p class="text-[11px] text-slate-400">sucht …</p>';
+      try {
+        const j = await marketGet({ action: 'search', q }, 3600000);
+        el.innerHTML = j.results.length ? `<div class="space-y-1 pt-1">${j.results.slice(0, 6).map(r => `<button onclick="trWatchPick('${esc(r.symbol)}')" class="w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/70 border border-slate-800 text-left"><span class="min-w-0"><span class="block text-xs font-bold text-white">${esc(r.name || r.symbol)}</span><span class="block text-[10px] text-slate-500">${esc(r.symbol)}${r.exchange ? ' · ' + esc(r.exchange) : ''}</span></span><span class="text-xs font-bold text-blue-300">＋</span></button>`).join('')}</div>` : '<p class="text-[11px] text-slate-400">Nichts gefunden.</p>';
+      } catch (e) { el.innerHTML = `<p class="text-[11px] text-rose-300">${esc(e.message)}</p>`; }
+    }
+    function trWatchPick(s) { const T = trState(); if (!T.watch.includes(s)) T.watch.push(s); saveUserData(); trRenderWatch(true); }
+    // Signal-Meldung nur bei echtem Ampelwechsel auf grün oder rot
+    trSignal = function (sym, R) {
+      const T = trState(); if (!R || !R.d) return;
+      const k = sym + ':' + R.tf, now = R.d.circle || R.d.act, prev = T.recs[k]; if (prev === now) return;
+      T.recs[k] = now; saveUserData();
+      if (T.notify && prev && (now === 'green' || now === 'red') && (T.watch.includes(sym) || sym === T.symbol))
+        nfShow(`${now === 'green' ? '🟢' : '🔴'} ${trLabel(sym)} (${trTfLabel(R.tf)}): ${R.d.label.replace(/^[^\s]+\s/, '')}`, `${R.d.why || ''} Kurs ${trF(R.d.sr ? R.d.sr.p : null)}.`, 'stocks', 'trader');
+    };
+    // jede Minute aktualisieren, solange der Live-Trader offen ist
+    setInterval(() => { try { if (ws && ws.mod === 'stocks' && ws.tab === 'trader' && document.getElementById('tr-watch') && document.visibilityState !== 'hidden') trRenderWatch(false); } catch (e) { } }, 60000);
+    // im Hintergrund (MyLife offen, anderer Bereich): alle 5 Minuten verfolgte Werte prüfen und bei grün/rot melden
+    setInterval(async () => {
+      try {
+        if (!currentUser || !currentUser.trader || !currentUser.trader.notify) return;
+        if (ws && ws.mod === 'stocks' && ws.tab === 'trader') return;
+        for (const s of (currentUser.trader.watch || [])) { const r = await trWatchOne(s, true); srOpts().sigTfs.forEach(tf => { if (r.tf[tf]) trSignal(s, r.tf[tf]); }); }
+      } catch (e) { }
+    }, 300000);
+
+    // ---------- Gewinn / Verlust manuell nachtragen ----------
+    let invManOpen = false;
+    function invManCard() {
+      const st = currentUser.stocks || {}, C = (st.closed || []).slice().sort((a, b) => String(b.closedAt || '').localeCompare(String(a.closedAt || ''))), tot = invProfitNow(), real = invRealizedTotal();
+      return `<div class="${BOX}">${panelHead('trending-up', 'Investment-Fortschritt', `<button onclick="invManToggle()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white">＋ Nachtragen</button>`)}
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><p class="text-[10px] text-slate-400">Total (inkl. offene)</p><p class="text-lg font-black tabular-nums ${trCls(tot)}">${tot >= 0 ? '+' : ''}${fmtNum(tot, 2)} CHF</p></div>
+          <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800"><p class="text-[10px] text-slate-400">Abgeschlossene Trades</p><p class="text-lg font-black tabular-nums ${trCls(real)}">${real >= 0 ? '+' : ''}${fmtNum(real, 2)} CHF</p></div></div>
+        ${invManOpen ? `<div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-700 space-y-2">
+          <p class="text-xs font-bold text-white">Trade nachtragen, den du vergessen hast</p>
+          <div class="grid grid-cols-2 gap-2"><button type="button" id="invm-win" onclick="invManSide(1)" class="py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">＋ Gewinn</button><button type="button" id="invm-loss" onclick="invManSide(-1)" class="py-2 rounded-xl text-sm font-bold bg-slate-900 text-slate-400 border border-slate-800">− Verlust</button></div>
+          <div class="grid gap-2" style="grid-template-columns:minmax(0,1fr) 7rem"><input id="invm-name" placeholder="Was? z. B. Bitcoin, Apple" class="${IN}"><input id="invm-amt" inputmode="decimal" placeholder="CHF" class="${IN} text-center font-bold"></div>
+          <input id="invm-date" type="date" value="${getTodayString()}" class="${IN}">
+          <div class="grid grid-cols-2 gap-2"><button onclick="invManToggle()" class="${v11Btn}">Abbrechen</button><button onclick="invManSave()" class="py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white">Speichern</button></div>
+          <p class="text-[10px] text-slate-500">Zählt sofort bei deinen Investment-Zielen und unter Fortschritte & Ziele.</p></div>` : ''}
+        ${C.length ? `<div class="space-y-1">${C.slice(0, 8).map(p => `<div class="flex items-center gap-2 py-1.5 text-[12px]" style="border-bottom:1px solid rgba(51,65,85,.55)">
+            <span class="min-w-0 flex-1 truncate text-slate-200">${esc(p.symbol || 'Trade')} <span class="text-[10px] text-slate-500">${p.closedAt ? fzDateTxt(p.closedAt) : ''}${p.src === 'manual' ? ' · nachgetragen' : p.src === 'capital' ? ' · Capital.com' : ''}</span></span>
+            <span class="font-bold tabular-nums ${trCls(+p.realized || 0)}">${(+p.realized || 0) >= 0 ? '+' : ''}${fmtNum(+p.realized || 0, 2)}</span>
+            ${p.src === 'manual' ? `<button onclick="invManDel('${esc(String(p.id))}')" class="px-1.5 text-slate-500">✕</button>` : '<span style="width:1.2rem"></span>'}</div>`).join('')}</div>` : '<p class="text-[11px] text-slate-500">Noch keine abgeschlossenen Trades.</p>'}
+      </div>`;
+    }
+    let invManSign = 1;
+    function invManToggle() { invManOpen = !invManOpen; invManSign = 1; invManRefresh(); if (invManOpen) setTimeout(() => { const i = document.getElementById('invm-amt'); if (i) i.focus(); }, 50); }
+    function invManSide(s) {
+      invManSign = s; const w = document.getElementById('invm-win'), l = document.getElementById('invm-loss'), on = 'py-2 rounded-xl text-sm font-bold text-white ', off = 'py-2 rounded-xl text-sm font-bold bg-slate-900 text-slate-400 border border-slate-800';
+      if (w) w.className = s > 0 ? on + 'bg-emerald-600' : off; if (l) l.className = s < 0 ? on + 'bg-rose-600' : off;
+    }
+    function invManSave() {
+      const a = Math.abs(pNum((document.getElementById('invm-amt') || {}).value)), name = ((document.getElementById('invm-name') || {}).value || '').trim(), d = (document.getElementById('invm-date') || {}).value || getTodayString();
+      if (!(a > 0)) { const i = document.getElementById('invm-amt'); if (i) { i.focus(); i.style.borderColor = '#f43f5e'; } return; }
+      const st = currentUser.stocks || (currentUser.stocks = {}); st.closed = st.closed || [];
+      const v = Math.round(a * invManSign * 100) / 100;
+      st.closed.push({ id: 'man:' + uid(), symbol: name || (v >= 0 ? 'Gewinn' : 'Verlust'), closedAt: d, realized: v, realizedPct: null, src: 'manual' });
+      invManOpen = false; saveUserData(); invManRefresh();
+      try { invGoalsRefresh(); } catch (e) { }
+      try { nfToast('Nachgetragen', `${v >= 0 ? '+' : ''}${fmtNum(v, 2)} CHF · Total jetzt ${fmtNum(invProfitNow(), 2)} CHF`, 'stocks', 'progress'); } catch (e) { }
+    }
+    function invManDel(id) {
+      const st = currentUser.stocks || {}; if (!confirm('Diesen nachgetragenen Eintrag löschen?')) return;
+      st.closed = (st.closed || []).filter(p => String(p.id) !== id); saveUserData(); invManRefresh();
+    }
+    function invManRefresh() {
+      document.querySelectorAll('[data-invman]').forEach(el => el.innerHTML = invManCard());
+      if (ws && ws.mod === 'stocks' && ws.tab === 'progress') { const b = document.getElementById('ws-body'), y = b ? b.scrollTop : 0; renderWorkspace(); if (b) b.scrollTop = y; }
+    }
+    renderProgressWs = (function (orig) { return function (m) { const h = orig(m); return m === 'stocks' ? `<div data-invman="1">${invManCard()}</div>` + h : h; }; })(renderProgressWs);
+    renderFzView = (function (orig) {
+      return function () {
+        const r = orig(); const el = document.getElementById('view-progress'); if (!el) return r;
+        try {
+          if (currentUser.stocks && (currentUser.activeModules || []).includes('stocks')) {
+            const anchor = [...el.querySelectorAll('h3')].find(x => /Meine Ziele/.test(x.textContent)); const box = anchor && anchor.closest('.glass');
+            if (box) box.insertAdjacentHTML('beforebegin', `<div data-invman="1">${invManCard()}</div>`);
+          }
+        } catch (e) { }
+        return r;
+      };
+    })(renderFzView);
+
+    // ---------- Uhr & Zeit: wie lange noch bis zum Schlafen ----------
+    renderZeitWs = (function (orig) {
+      return function (tab) {
+        const h = orig(tab); if (tab && tab !== 'clock' && tab !== 'sleep') return h;
+        if (!currentUser.sleep) currentUser.sleep = { bed: '22:30', wake: '06:30' };
+        const s = currentUser.sleep;
+        setTimeout(() => { try { updateClocks(); } catch (e) { } }, 0);
+        return `<div class="${BOX}">${panelHead('alarm-clock', '😴 Bis zum Schlafen')}
+          <p class="sleep-left text-4xl font-black text-white tabular-nums text-center py-1">–</p>
+          <p class="sleep-status text-sm font-bold text-center"></p>
+          ${tab === 'sleep' ? '' : `<div class="grid grid-cols-2 gap-2"><div><label class="${LBL}">Schlafen gehen</label><input type="time" value="${s.bed}" onchange="currentUser.sleep.bed=this.value||'22:30';saveUserData();updateClocks()" class="${IN}"></div>
+            <div><label class="${LBL}">Aufstehen</label><input type="time" value="${s.wake}" onchange="currentUser.sleep.wake=this.value||'06:30';saveUserData();updateClocks()" class="${IN}"></div></div>`}</div>` + h;
+      };
+    })(renderZeitWs);
+    try { WS_DEF.zeit.render = renderZeitWs; } catch (e) { }
+    updateClocks = (function (orig) {
+      return function () {
+        orig();
+        const els = document.querySelectorAll('.sleep-left'); if (!els.length || !currentUser || !currentUser.sleep) return;
+        const n = new Date(), now = n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds(), b = toMin(currentUser.sleep.bed) * 60, w = toMin(currentUser.sleep.wake) * 60;
+        const inSleep = b > w ? (now >= b || now < w) : (now >= b && now < w), left = inSleep ? ((w - now) + 86400) % 86400 : ((b - now) + 86400) % 86400;
+        const hh = Math.floor(left / 3600), mm = Math.floor(left % 3600 / 60), ss = left % 60;
+        els.forEach(el => { el.textContent = `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; el.className = 'sleep-left text-4xl font-black tabular-nums text-center py-1 ' + (inSleep ? 'text-rose-300' : left <= 3600 ? 'text-amber-300' : 'text-white'); });
+      };
+    })(updateClocks);
 
 </script>
 
