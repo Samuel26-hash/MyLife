@@ -46,9 +46,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
       return json({ ok: false, code: 'login_failed', error: `Capital.com-Login fehlgeschlagen (${s.status}). Prüfe API-Key, E-Mail und Custom password${demo ? ' (Demo-Konto)' : ''}. ${t}` });
     }
     const h = { 'X-SECURITY-TOKEN': s.headers.get('X-SECURITY-TOKEN') || '', CST: s.headers.get('CST') || '' };
-    const [a, p] = await Promise.all([
+    // V16.2: auch geschlossene Trades der letzten 90 Tage (realisierter Gewinn/Verlust) → zählen bei den Zielen
+    const from = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 19);
+    const [a, p, t] = await Promise.all([
       fetch(base + '/api/v1/accounts', { headers: h }).then(r => r.json()),
-      fetch(base + '/api/v1/positions', { headers: h }).then(r => r.json())
+      fetch(base + '/api/v1/positions', { headers: h }).then(r => r.json()),
+      fetch(base + '/api/v1/history/transactions?type=TRADE&from=' + encodeURIComponent(from), { headers: h }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
     ]);
     const bye = fetch(base + '/api/v1/session', { method: 'DELETE', headers: h }).catch(() => { });
     if (waitUntil) waitUntil(bye);
@@ -64,7 +67,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
         direction: pos.direction, size: num(pos.size), open: num(pos.level), bid: num(m.bid), offer: num(m.offer),
         upl: num(pos.upl), currency: pos.currency || '', leverage: num(pos.leverage), created: pos.createdDateUTC || pos.createdDate || '' };
     });
-    return json({ ok: true, demo, accounts, positions, at: Date.now() });
+    const closed = (t.transactions || []).filter(x => String(x.transactionType || '').toUpperCase() === 'TRADE' && x.reference && isFinite(parseFloat(x.size)))
+      .map(x => ({ ref: String(x.reference), date: x.dateUtc || x.date || '', name: x.instrumentName || '', pnl: parseFloat(x.size), currency: x.currency || '', note: x.note || '' }));
+    return json({ ok: true, demo, accounts, positions, closed, at: Date.now() });
   } catch (e) {
     return json({ ok: false, code: 'error', error: 'Capital.com nicht erreichbar: ' + (e.message || e) }, 502);
   }
