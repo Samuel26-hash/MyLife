@@ -116,9 +116,9 @@ async function saveDev(kv, d) { d.updatedAt = Date.now(); await kv.put('push:' +
 function cleanSent(d) { const lim = Date.now() - 3 * 86400000; for (const k in d.sent) if (d.sent[k] < lim) delete d.sent[k]; }
 
 // Eine Mitteilung über alle Kanäle schicken
-async function deliver(env, kv, d, msg, prio, forceMail) {
+async function deliver(env, kv, d, msg, prio, forceMail, mailOnly) {
   const out = {};
-  if (d.sub) {
+  if (d.sub && !mailOnly) {
     const r = await sendPush(env, d.sub, msg, d.site).catch(e => ({ ok: false, error: e.message }));
     out.push = r;
     if (r.gone) { d.sub = null; }
@@ -246,11 +246,14 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return json({ ok: true, items: d.items.length, sentNow: n, push: !!d.sub, mail: d.email ? mailMode(env) : null });
   }
   if (a === 'send' || a === 'test') {
+    if (a === 'send' && b.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) { d.email = String(b.email).trim(); if (b.emailMin) d.emailMin = +b.emailMin; }
     if (a === 'test' && b.email !== undefined) d.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email || '') ? String(b.email).trim() : d.email;
     const msg = a === 'test'
       ? { title: 'MyLife Test ✅', body: 'Wenn du das liest, funktionieren deine Benachrichtigungen.', tag: 'test', url: './' }
       : { title: String(b.title || 'MyLife').slice(0, 120), body: String(b.body || '').slice(0, 300), url: './' };
-    const out = await deliver(env, kv, d, msg, +b.prio || 5, a === 'test');
+    // mailOnly: die App hat die Mitteilung schon selbst angezeigt → nur noch die E-Mail schicken
+    if (b.tag) { d.sent = d.sent || {}; if (d.sent[b.tag] && b.mailOnly) { return json({ ok: true, skipped: 'schon gesendet' }); } d.sent[b.tag] = Date.now(); }
+    const out = await deliver(env, kv, d, msg, +b.prio || 5, a === 'test', !!b.mailOnly && a !== 'test');
     await saveDev(kv, d);
     if (a === 'test') {
       const problems = [];

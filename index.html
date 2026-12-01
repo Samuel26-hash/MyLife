@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="15.12">
+  <meta name="mylife-build" content="15.13">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '15.12';
+      var BUILD = '15.13';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -12316,24 +12316,30 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     const NF_PREFIX = { 'fit:': 'fit_day', 'fb:': 'fb_day', 'trial:': 'fb_dates', 'fbdl:': 'fb_dates', 'learn:': 'learn_daily', 'test:': 'learn_test', 'nopost:': 'soc_nopost', 'eve:': 'soc_evening', 'once:viral': 'soc_viral', 'drop:': 'inv_drop', 'stop:': 'inv_stop', 'tp:': 'inv_target', 'alert:': 'inv_target', 'rem:': 'rem_due', 'nlow:': 'nutri_low', 'nhi:': 'nutri_high', 'fwk:': 'fit_goal', 'fmiss:': 'fit_missed', 'bud:': 'budget_limit', 'bneg:': 'budget_neg', 'gm:': 'growth_measure', 'ga:': 'growth_actions', 'todo:': 'todo_due', 'cal:': 'cal_morning', 'rise:': 'inv_rise', 'vola:': 'inv_vola', 'marg:': 'inv_margin', 'loss:': 'inv_loss', 'news:': 'inv_news' };
     function nfRuleOfKey(key) { const p = Object.keys(NF_PREFIX).find(x => key.startsWith(x)); return p ? NF_PREFIX[p] : null; }
     function nfPrio(rule) { const P = currentUser.notify.prio; return rule && P[rule] ? P[rule] : (rule && /stop|loss|margin|drop/.test(rule) ? 8 : 5); }
-    let nfCtxPrio = null;
+    let nfCtxPrio = null, nfCtxOnce = false;
     nfOnce = (function (orig) {
       return function (key, title, body, mod, tab) {
         const rule = nfRuleOfKey(key), N = currentUser.notify;
         if (rule && NF_RULES[rule] && N.catOff[NF_RULES[rule].g]) return false;
-        nfCtxPrio = nfPrio(rule);
+        nfCtxPrio = nfPrio(rule); nfCtxOnce = true;
         const r = orig(key, title, body, mod, tab);
-        nfCtxPrio = null;
-        if (r) nfServerDone(key);
+        nfCtxOnce = false;
+        const prio = nfCtxPrio; nfCtxPrio = null;
+        if (r) {
+          // Wichtige Mitteilung → E-Mail trotzdem schicken (der Server verhindert doppelte Mails)
+          try { if (N.ch.email && N.email && (prio || 5) >= (+N.emailMin || 8)) nfServer('send', { tag: key, title, body: body || '', prio, mailOnly: true, email: N.email, emailMin: N.emailMin }).catch(() => { }); } catch (e) { }
+          nfServerDone(key);
+        }
         return r;
       };
     })(nfOnce);
     nfShow = (function (orig) {
       return async function (title, body, mod, tab) {
-        const prio = nfCtxPrio || 5, N = currentUser && currentUser.notify;
+        const prio = nfCtxPrio || 5, N = currentUser && currentUser.notify, viaOnce = nfCtxOnce;
         await orig(title, body, mod, tab);
         try { const I = nfLoad('ninbox', []); if (I[0] && I[0].title === title) { I[0].prio = prio; nfStore('ninbox', I); } } catch (e) { }
-        if (N && N.ch.email && N.email && prio >= (N.emailMin || 8)) nfServer('send', { title, body, prio }).catch(() => { });
+        // Mitteilungen über nfOnce schicken ihre E-Mail selbst (mit Kennung gegen Doppel-Mails)
+        if (!viaOnce && N && N.ch.email && N.email && prio >= (+N.emailMin || 8)) nfServer('send', { title, body, prio, mailOnly: true, email: N.email, emailMin: N.emailMin }).catch(() => { });
         renderBell();
       };
     })(nfShow);
@@ -15579,6 +15585,9 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           ${panelHead('trending-up', 'Kaufen · Halten · Verkaufen', `<button onclick="kscStart(true)" class="text-[11px] font-bold text-blue-300 px-2 py-1 rounded-lg border border-slate-700">↻</button>`)}
           <div class="flex gap-1 overflow-x-auto pb-0.5">${TR_TF.map(([k, l]) => chip(S.tf === k, `kscSet('tf','${k}')`, l)).join('')}</div>
           <div class="flex gap-1 overflow-x-auto pb-0.5">${KSC_CLS.map(([k, l]) => chip(S.cls === k, `kscSet('cls','${k}')`, l)).join('')}</div>
+          <div class="relative"><input id="ksc-add" placeholder="＋ Wert hinzufügen – Name oder Ticker, z. B. Agilent, Gold, BTC" oninput="kscAddInput(this.value)" autocomplete="off" autocorrect="off" spellcheck="false" class="${IN} text-sm">
+            <div id="ksc-sug" class="rounded-xl border border-slate-700 bg-slate-950 p-1 mt-1 space-y-0.5" style="display:none"></div></div>
+          ${S.cls === 'watch' ? `<div class="flex flex-wrap gap-1">${kscWatchSyms().length ? kscWatchSyms().map(w => `<span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">${esc(kscName(w))}<button onclick="kscDelWatch('${esc(w)}')" class="w-5 h-5 rounded text-slate-500 hover:text-rose-300">✕</button></span>`).join('') : '<p class="text-[11px] text-slate-400">Deine Watchlist ist leer – oben einen Wert suchen und hinzufügen.</p>'}</div>` : ''}
           <div class="flex gap-1 overflow-x-auto pb-0.5">${acts.map(([k, l, c]) => chip(S.act === k, `kscSet('act','${k}')`, l, c)).join('')}</div>
           <div class="flex items-center justify-between gap-2"><p id="ksc-status" class="text-[10px] text-slate-500"></p>
             <select onchange="kscSet('sort',this.value)" class="bg-slate-900 border border-slate-800 rounded-lg text-[11px] text-slate-300 px-1.5 py-1">${KSC_SORT.map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -15745,8 +15754,11 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     })(savePosition);
 
     // ---------- V15.11: Investment-Geldziele = Total aus dem Verlauf (alle Trades + offene Positionen) ----------
+    const INV_GOAL_RX = /verdien|gewinn|profit|plus|erste|franken|chf|geld|rendite|ertrag/i;
     function invGoalTarget(g) {
       if (g.type === 'money') return g.target;
+      // „Messwert“-Ziel wie „100 Franken verdienen“ (Jetzt 0 → Ziel 100) – aber nicht „Depotwert“
+      if (g.type === 'value' && !/depot/i.test((g.name || '') + ' ' + (g.title || '')) && INV_GOAL_RX.test((g.name || '') + ' ' + (g.title || '')) && g.target != null) return g.target;
       // „Erledigt?“-Ziele wie „Meine ersten 100 CHF verdienen“: Betrag aus dem Titel lesen
       if (g.type === 'done' && /verdien|gewinn|profit|plus|erste/i.test(g.title || '')) {
         const m = String(g.title || '').replace(/['’]/g, '').match(/(\d+(?:[.,]\d+)?)\s*(k\b|tausend)?/i);
@@ -15760,7 +15772,8 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         if (mod !== 'stocks') return s;
         const T = invGoalTarget(g); if (!T) return s;
         const today = getTodayString(), cur = Math.round(invProfitNow() * 100) / 100;
-        const pct = Math.max(0, Math.min(1, cur / T));
+        const start = g.type === 'value' && g.start != null && g.start < T ? g.start : 0;
+        const pct = Math.max(0, Math.min(1, (cur - start) / (T - start)));
         const r = Object.assign({}, s, { cur, pct, auto: cur, fromHist: true, histTarget: T });
         if (pct >= 1) { r.status = '✅ Erreicht'; r.cls = 'text-emerald-300'; }
         else if (s.left < 0) { r.status = '❌ Zeit abgelaufen'; r.cls = 'text-rose-300'; }
@@ -15817,6 +15830,71 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
             <button onclick="ihDeleteBal('${esc(String(a.id))}','${x.date}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10">✕</button></div>`).join('')}</div></details>`).join('');
       };
     })(renderInvHistory);
+
+    // ---------- V15.13: Warnung, wenn Mitteilungen nicht pünktlich kommen können ----------
+    async function nfMiniStatus() {
+      const el = document.getElementById('nf-status-mini'); if (!el) return;
+      const N = currentUser.notify; if (!N.ch.push && !N.ch.email) { el.innerHTML = ''; return; }
+      try {
+        const j = await (await fetch('/api/push')).json(), P = [];
+        if (!j.kv) P.push('Speicher (KV) auf Cloudflare fehlt');
+        if (N.ch.push && !j.push) P.push('Push-Schlüssel (VAPID) fehlen auf Cloudflare');
+        if (N.ch.email && !j.mail) P.push('E-Mail-Versand ist auf Cloudflare nicht eingerichtet');
+        if (!j.cronSecret || j.cronMinutesAgo == null || j.cronMinutesAgo > 20) P.push(j.cronMinutesAgo == null ? 'Der Zeitplan (cron-job.org) hat noch nie ausgelöst – darum kommt zur eingestellten Zeit nichts, wenn MyLife zu ist' : `Der Zeitplan hat seit ${j.cronMinutesAgo} Min. nicht mehr ausgelöst – prüf deinen Job auf cron-job.org`);
+        el.innerHTML = P.length ? `<div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1"><p class="text-xs font-bold text-amber-200">⚠️ Mitteilungen kommen noch nicht pünktlich</p>${P.map(x => `<p class="text-[11px] text-amber-100">• ${esc(x)}</p>`).join('')}<button onclick="setWsTab('setup')" class="mt-1 text-[11px] font-bold text-white bg-amber-600 rounded-lg px-3 py-1.5">Zur Einrichtung</button></div>`
+          : `<p class="text-[11px] text-emerald-300 px-1">✅ Server bereit · Zeitplan lief vor ${j.cronMinutesAgo} Min.</p>`;
+      } catch (e) { el.innerHTML = '<p class="text-[11px] text-rose-300 px-1">⚠️ Benachrichtigungs-Server antwortet nicht.</p>'; }
+    }
+    renderNotifyWs = (function (orig) { return function (tab) { const h = orig(tab); if (tab === 'setup' || tab === 'history') return h; setTimeout(nfMiniStatus, 50); return '<div id="nf-status-mini"></div>' + h; }; })(renderNotifyWs);
+    WS_DEF.notify.render = renderNotifyWs;
+
+    // ---------- V15.13: Investment-Ziele direkt im Portfolio ----------
+    function invGoalsCard() {
+      let goals = [];
+      try { goals = (pgStore('stocks').goals || []).filter(g => invGoalTarget(g) && !(g.done && g.type !== 'done')); } catch (e) { }
+      if (!goals.length) return `<div class="${BOX}"><div class="flex items-center justify-between gap-2"><p class="text-xs text-slate-400">🎯 Noch kein Gewinn-Ziel. Z. B. „Meine ersten 100 CHF verdienen“.</p><button onclick="openWorkspace('stocks','progress')" class="text-[11px] font-bold text-blue-300 whitespace-nowrap">Ziel setzen →</button></div></div>`;
+      return `<div class="${BOX}">${panelHead('trending-up', '🎯 Deine Ziele', `<button onclick="openWorkspace('stocks','progress')" class="text-[11px] font-bold text-blue-300">Alle →</button>`)}` + goals.map(g => {
+        const st = pgGoalState('stocks', g), T = invGoalTarget(g), pct = Math.round(st.pct * 100), cur = st.cur || 0;
+        return `<div class="space-y-1">
+          <div class="flex items-center justify-between gap-2"><p class="text-sm font-bold text-white truncate">${esc(g.title)}</p><span class="text-[11px] font-bold ${st.cls}">${pct >= 100 ? '✅ Erreicht!' : pct + ' %'}</span></div>
+          <div class="rounded-full bg-slate-800 overflow-hidden" style="height:10px"><div class="rounded-full ${cur < 0 ? 'bg-rose-500' : pct >= 100 ? 'bg-emerald-400' : 'bg-blue-500'}" style="height:10px;width:${Math.max(cur < 0 ? 3 : 0, pct)}%"></div></div>
+          <p class="text-[11px] text-slate-400"><b class="${cur > 0 ? 'text-emerald-300' : cur < 0 ? 'text-rose-300' : 'text-white'}">${cur >= 0 ? '+' : ''}${fmtNum(cur, 2)} CHF</b> von ${fmtNum(T, 0)} CHF${pct < 100 ? ` · noch ${fmtNum(Math.max(0, T - cur), 2)} CHF` : ''} · ${esc(st.status.replace(/^[^\s]+\s/, ''))}</p>
+        </div>`;
+      }).join('<div class="h-2"></div>') + `<p class="text-[10px] text-slate-500">Zählt automatisch: alle geschlossenen Trades + offene Positionen (wie „Total“ im Verlauf).</p></div>`;
+    }
+    function invGoalsRefresh() { const el = document.getElementById('inv-goals'); if (el) el.innerHTML = invGoalsCard(); }
+    renderInvestWs = (function (orig) { return function (tab) { const h = orig(tab); return tab === 'portfolio' ? `<div id="inv-goals">${invGoalsCard()}</div>` + h : h; }; })(renderInvestWs);
+    portfolioTotals = (function (orig) { return async function () { const r = await orig.apply(this, arguments); try { invGoalsRefresh(); } catch (e) { } return r; }; })(portfolioTotals);
+
+    // ---------- V15.13: Eigene Werte zur Watchlist hinzufügen ----------
+    let kscAddT = null, kscAddQ = '';
+    function kscAddInput(v) {
+      const q = v.trim(), box = document.getElementById('ksc-sug'); clearTimeout(kscAddT);
+      if (!q) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
+      kscAddT = setTimeout(async () => {
+        kscAddQ = q; if (!box) return; box.style.display = ''; box.innerHTML = '<p class="text-[10px] text-slate-400 px-1 py-1">sucht …</p>';
+        try {
+          const j = await marketGet({ action: 'search', q }, 600000); if (kscAddQ !== q) return;
+          const r = (j.results || []).slice(0, 6), T = { EQUITY: 'Aktie', ETF: 'ETF', CRYPTOCURRENCY: 'Krypto', INDEX: 'Index', FUTURE: 'Rohstoff', CURRENCY: 'Devise', MUTUALFUND: 'Fonds' };
+          box.innerHTML = r.length ? r.map(x => `<button type="button" onclick="kscAddWatch('${esc(x.symbol)}','${esc(String(x.name || '').replace(/'/g, ''))}')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-800 flex items-baseline gap-2">
+              <span class="text-xs font-bold text-white whitespace-nowrap">${esc(x.symbol)}</span><span class="text-[11px] text-slate-300 truncate">${esc(x.name)}</span><span class="ml-auto text-[10px] text-slate-500 whitespace-nowrap">${esc([T[x.type] || x.type, x.exchange].filter(Boolean).join(' · '))}</span></button>`).join('')
+            : '<p class="text-[10px] text-slate-400 px-1 py-1">Nichts gefunden – versuch den Ticker.</p>';
+        } catch (e) { box.innerHTML = `<p class="text-[10px] text-rose-300 px-1 py-1">Suche: ${esc(e.message)}</p>`; }
+      }, 350);
+    }
+    function kscAddWatch(sym, name) {
+      sym = String(sym).toUpperCase(); const T = trState(); T.watch = T.watch || [];
+      if (!T.watch.includes(sym)) T.watch.push(sym);
+      if (name && !TR_NAMES[sym] && !KSC_NAMES[sym]) KSC_NAMES[sym] = name;
+      const S = kscState(); S.cls = 'watch'; S.act = 'all'; kscPage = 1; saveUserData();
+      const box = document.getElementById('ksc-box'); if (box) box.innerHTML = renderScanner();
+      kscStart(false);
+    }
+    function kscDelWatch(sym) {
+      const T = trState(); T.watch = (T.watch || []).filter(x => x !== sym);
+      const st = currentUser.stocks; if (st && Array.isArray(st.list)) st.list = st.list.filter(x => String(x).toUpperCase() !== sym);
+      saveUserData(); const box = document.getElementById('ksc-box'); if (box) box.innerHTML = renderScanner(); kscStart(false);
+    }
     renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="ksc-box">${renderScanner()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
     afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') setTimeout(() => kscStart(false), 50); else { clearTimeout(kscTimer); kscRun++; } return r; }; })(afterInvestRender);
 </script>
