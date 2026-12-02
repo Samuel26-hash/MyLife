@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.4">
+  <meta name="mylife-build" content="16.5">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.4';
+      var BUILD = '16.5';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -16910,6 +16910,200 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         }).join('');
       };
     })(kscDraw);
+
+
+    // =====================================================================
+    //  MYLIFE V16.5 – EIN klares Urteil: Lage + 5 Methoden + Statistik
+    //  · wahrscheinlichster Kurs · Trefferquote der Einstiegs-Regel bei genau
+    //  diesem Wert · Stückzahl-Vorschlag · Langfristig (ab 1 Jahr) mit ETFs
+    // =====================================================================
+    function trQ(a, q) { const s = a.slice().sort((x, y) => x - y); if (!s.length) return 0; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
+    // Was passierte früher in ÄHNLICHEN Lagen (gleicher Trend, ähnlicher RSI, gleiche Seite der 50er-Linie)?
+    function trEdge(c, tf) {
+      const n = c.length, cl = c.map(x => x.close), h = Math.max(3, Math.min(TR_HZ[tf][0], Math.floor(n / 6)));
+      const e9 = trEma(cl, 9), e21 = trEma(cl, 21), e50 = trEma(cl, 50), rsi = iaRSI(cl);
+      const st = i => [e9[i] > e21[i] ? 1 : -1, rsi[i] == null ? 1 : rsi[i] < 35 ? 0 : rsi[i] > 65 ? 2 : 1, cl[i] > e50[i] ? 1 : -1];
+      const now = st(n - 1), pick = lvl => { const r = []; for (let i = 50; i < n - h; i++) { const s = st(i); if (s[0] === now[0] && (lvl < 2 || s[1] === now[1]) && (lvl < 1 || s[2] === now[2])) r.push(cl[i + h] / cl[i] - 1); } return r; };
+      let lvl = 2, r = pick(2); if (r.length < 25) { lvl = 1; r = pick(1); } if (r.length < 25) { lvl = 0; r = pick(0); }
+      if (r.length < 10) return null;
+      const p = cl[n - 1], med = trQ(r, 0.5);
+      return { h, n: r.length, pUp: r.filter(x => x > 0).length / r.length, med, q25: trQ(r, 0.25), q75: trQ(r, 0.75), likely: p * (1 + med), lo: p * (1 + trQ(r, 0.25)), hi: p * (1 + trQ(r, 0.75)), lvl };
+    }
+    // Hätte die Einstiegs-Regel (Rücksetzer → grüne Kerze, Stop unter Rücksetzer, Ziel 1,5× Risiko) bei diesem Wert früher funktioniert?
+    function trBacktest(c) {
+      const n = c.length, cl = c.map(x => x.close), e9 = trEma(cl, 9), e21 = trEma(cl, 21), rsi = iaRSI(cl); let N = 0, W = 0, sumR = 0;
+      for (let i = 30; i < n - 2; i++) {
+        const last = c[i], prev = c[i - 1], red = x => x.close < x.open;
+        if (!(e9[i] > e21[i] && cl[i] > e21[i] && (rsi[i] == null || rsi[i] < 70))) continue;
+        if (!(last.close > last.open && last.close > prev.close && c.slice(i - 4, i).some(red))) continue;
+        let atr = 0; for (let j = i - 13; j <= i; j++) atr += Math.max(c[j].high - c[j].low, Math.abs(c[j].high - c[j - 1].close), Math.abs(c[j].low - c[j - 1].close)); atr /= 14;
+        const entry = last.close, stop = Math.min(...c.slice(i - 4, i + 1).map(x => x.low), e21[i]) - 0.25 * atr, risk = entry - stop; if (risk <= 0) continue;
+        const target = entry + 1.5 * risk; let res = null;
+        for (let j = i + 1; j < Math.min(n, i + 40); j++) { if (c[j].low <= stop) { res = -1; break; } if (c[j].high >= target) { res = 1.5; break; } }
+        if (res == null) res = (cl[Math.min(n - 1, i + 39)] - entry) / risk;
+        N++; if (res > 0) W++; sumR += res; i += 3;
+      }
+      return { n: N, wins: W, rate: N ? W / N : null, avgR: N ? sumR / N : null };
+    }
+    function trCapital() {
+      const T = trState(); if (T.capital > 0) return { v: +T.capital, src: 'eigene Angabe' };
+      try { const a = trCap && trCap.ok && (trCap.accounts || []).find(x => x.preferred) || (trCap && (trCap.accounts || [])[0]); if (a && a.balance > 0) return { v: a.balance, src: 'Capital.com' }; } catch (e) { }
+      return { v: 1000, src: 'Standard – bitte anpassen' };
+    }
+    function trSize(entry, stop, sym) {
+      const T = trState(), C = trCapital(), riskPct = T.riskPct > 0 ? +T.riskPct : 1, maxLoss = C.v * riskPct / 100, per = entry - stop;
+      if (!(per > 0)) return null;
+      const frac = kscClassOf(sym) === 'crypto' || kscClassOf(sym) === 'fx';
+      let q = maxLoss / per; const byCap = C.v / entry; q = Math.min(q, byCap);
+      q = frac ? Math.floor(q * 1000) / 1000 : Math.floor(q);
+      return { q, frac, value: q * entry, loss: q * per, maxLoss, riskPct, cap: C };
+    }
+    let trFinalLast = null;
+    async function trFinalCompute() {
+      const T = trState(), sym = T.symbol, tf = T.tf, R = trModels[sym + ':' + tf], A = R && R.d && R.d.sr; if (!A) return null;
+      const c = await trCandles(sym, tf === '1y' ? '1M' : tf, 120000);
+      const edge = trEdge(c, tf), bt = trBacktest(c), P = A.plan, v5 = tr5Last && tr5Last.sym === sym && tr5Last.tf === (T.m5Long ? '1M' : tf) ? tr5Verdict(tr5Last.R) : null;
+      const checks = [
+        ['Trend auf diesem Zeitraum steigt', A.trend === 'up', A.trend === 'up' ? srP(A.chgK) + ' (' + A.kTxt + ')' : A.trend === 'down' ? 'fällt ' + srP(A.chgK) : 'seitwärts', true],
+        ['Guter Einstiegs-Moment (nach Rücksetzer)', !!P && P.st === 'ready', P ? PLAN_ST[P.st][1] : '–', true],
+        ['Statistik: steigt in ähnlichen Lagen meistens', !!edge && edge.pUp >= 0.55, edge ? `${fmtNum(edge.pUp * 100, 0)} % von ${edge.n} Fällen stiegen` : 'zu wenig Daten', true],
+        ['Die Einstiegs-Regel klappte bei diesem Wert früher', !!bt.rate && bt.n >= 6 && bt.rate >= 0.5, bt.n ? `${bt.wins} von ${bt.n} Trades im Plus (${fmtNum(bt.rate * 100, 0)} %)` : 'noch keine Fälle', bt.n >= 6],
+        ['5 Methoden sind positiv', !!v5 && v5.avg >= 0.4, v5 ? `Durchschnitt ${v5.avg > 0 ? '+' : ''}${fmtNum(v5.avg, 2)}` : 'rechnet …', !!v5],
+        ['Chance/Risiko mindestens 1 : 1,5', !!P && P.rr >= 1.5, P ? '1 : ' + fmtNum(P.rr, 1) : '–', true]
+      ];
+      const NEG = ['der Kurs steigt gerade nicht', 'noch kein guter Einstiegs-Moment', 'in ähnlichen Lagen stieg es zu selten', 'die Einstiegs-Regel hat bei diesem Wert früher zu oft verloren', 'die 5 Methoden sind nicht positiv', 'zu wenig Gewinn-Chance im Verhältnis zum Risiko'];
+      checks.forEach((x, i) => x.push(NEG[i]));
+      const hard = checks.filter(x => x[3]), fails = hard.filter(x => !x[1]);
+      let key;
+      if (!fails.length) key = 'buy';
+      else if (fails.length === 1 && fails[0][0].startsWith('Guter Einstiegs')) key = 'ready';
+      else if (A.trend === 'down' || (edge && edge.pUp < 0.45) || (v5 && v5.avg <= -0.75)) key = 'no';
+      else key = 'wait';
+      return { sym, tf, A, P, edge, bt, v5, checks, fails, key, at: Date.now() };
+    }
+    const FIN = {
+      buy: ['🟢 KAUFEN (Long)', 'text-emerald-300', 'border-emerald-500/60 bg-emerald-500/10', 'Alle Prüfungen bestanden. Einstieg mit Stop – nicht ohne Stop.'],
+      ready: ['🟡 GLEICH – bereit machen', 'text-amber-300', 'border-amber-500/60 bg-amber-500/10', 'Alles passt, nur der Moment noch nicht. Warte auf die grüne Kerze nach dem Rücksetzer.'],
+      wait: ['🟠 NICHT KAUFEN – abwarten', 'text-orange-300', 'border-orange-500/60 bg-orange-500/10', 'Nicht genug spricht dafür. Lieber einen anderen Wert oder später.'],
+      no: ['🔴 NICHT KAUFEN', 'text-rose-300', 'border-rose-500/60 bg-rose-500/10', 'Die Wahrscheinlichkeit spricht eher für fallende Kurse.']
+    };
+    function trFinalHTML(F) {
+      const S = FIN[F.key], T = trState(), cur = (trMeta[F.sym] || {}).currency || '', E = F.edge, P = F.P;
+      const sz = P ? trSize(P.entry, P.stop, F.sym) : null, C = trCapital();
+      return `<div class="p-3 rounded-2xl border-2 ${S[2]} space-y-2">
+        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Gesamturteil · ${esc(trLabel(F.sym))} · ${trTfLabel(F.tf)}</p>
+        <p class="text-2xl font-black ${S[1]}">${S[0]}</p>
+        <p class="text-[12px] text-slate-200">${F.key === 'no' && F.edge && F.edge.med > 0 ? 'Der Kurs fällt gerade. Später kann er wieder steigen – aber jetzt rein heisst: erst mal ins Minus.' : S[3]}${F.fails.length && F.key !== 'buy' ? ' Grund: ' + esc(F.fails.map(x => x[4]).slice(0, 3).join(', ')) + '.' : ''}</p>
+        ${E ? `<div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <p class="text-[10px] text-slate-400">Wahrscheinlichster Kurs in ${TR_HZ[F.tf][1]}</p>
+          <p class="text-lg font-black tabular-nums ${E.med >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${trF(E.likely)} ${esc(cur)} <span class="text-sm">(${srP(E.med)})</span></p>
+          <p class="text-[11px] text-slate-300">Meistens zwischen ${trF(E.lo)} und ${trF(E.hi)} · steigt in <b class="${E.pUp >= 0.55 ? 'text-emerald-300' : E.pUp <= 0.45 ? 'text-rose-300' : 'text-amber-300'}">${fmtNum(E.pUp * 100, 0)} %</b> der ${E.n} ähnlichen Fälle aus der Vergangenheit</p></div>` : ''}
+        <div class="space-y-1">${F.checks.map(x => `<div class="flex items-start gap-2 text-[11px]"><span style="flex:none">${!x[3] ? '⚪' : x[1] ? '✅' : '❌'}</span><span class="flex-1 min-w-0 text-slate-200">${x[0]}<span class="block text-[10px] text-slate-500">${esc(x[2])}</span></span></div>`).join('')}</div>
+        ${P && (F.key === 'buy' || F.key === 'ready') && sz ? `<div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-700 space-y-1">
+          <p class="text-xs font-bold text-white">🧮 Wie viel kaufen?</p>
+          <p class="text-[12px] text-slate-200"><b class="text-white text-base">${sz.frac ? fmtNum(sz.q, 3) : sz.q} Stück</b> zu ${trF(P.entry)} ≈ <b>${fmtNum(sz.value, 2)} ${esc(cur)}</b></p>
+          <p class="text-[11px] text-slate-300">Stop bei ${trF(P.stop)} → wenn er greift, verlierst du höchstens <b class="text-rose-300">${fmtNum(sz.loss, 2)}</b> (${fmtNum(sz.riskPct, 1)} % von ${fmtNum(C.v, 0)}). Ziel ${trF(P.target)} → ca. <b class="text-emerald-300">+${fmtNum(sz.q * (P.target - P.entry), 2)}</b>.</p>
+          ${sz.q < 1 && !sz.frac ? '<p class="text-[11px] text-amber-300">Mit deinem Konto und diesem Stop ist nicht einmal 1 Stück sinnvoll – Stop zu weit weg oder Wert zu teuer. Lieber auslassen.</p>' : ''}</div>` : ''}
+        <details><summary class="text-[11px] font-bold text-blue-300 cursor-pointer">⚙️ Konto & Risiko pro Trade</summary>
+          <div class="grid grid-cols-2 gap-2 pt-1.5"><div><label class="${LBL}">Konto (${esc(C.src)})</label><input inputmode="decimal" value="${T.capital > 0 ? T.capital : ''}" placeholder="${fmtNum(C.v, 0)}" onchange="trState().capital=pNum(this.value)||0;saveUserData();trFinalDraw()" class="${IN}"></div>
+          <div><label class="${LBL}">Risiko pro Trade in %</label><input inputmode="decimal" value="${T.riskPct > 0 ? T.riskPct : 1}" onchange="trState().riskPct=Math.min(5,Math.max(0.2,pNum(this.value)||1));saveUserData();trFinalDraw()" class="${IN}"></div></div>
+          <p class="text-[10px] text-slate-500 pt-1">Profis riskieren pro Trade 0,5–2 % des Kontos. So kosten auch 5 Verlust-Trades hintereinander nur wenig.</p></details>
+        <p class="text-[10px] text-slate-500">Basis: echte Kurse dieses Zeitraums, Verhalten in ähnlichen Lagen und die Trefferquote der Regel bei genau diesem Wert. Auch 60–70 % heisst: jeder 3. Trade kann im Stop landen – deshalb immer mit Stop und kleinem Risiko.</p></div>`;
+    }
+    let trFinalSeq = 0;
+    async function trFinalDraw() {
+      const my = ++trFinalSeq, rec = document.getElementById('tr-rec'); if (!rec) return;
+      let el = document.getElementById('tr-final'); if (!el) { rec.insertAdjacentHTML('afterbegin', '<div id="tr-final" class="mb-3"></div>'); el = document.getElementById('tr-final'); }
+      try { const F = await trFinalCompute(); if (my !== trFinalSeq || !F) return; trFinalLast = F; el.innerHTML = trFinalHTML(F); trFinalNotify(F); }
+      catch (e) { el.innerHTML = `<p class="text-[11px] text-rose-300">Gesamturteil: ${esc(e.message || e)}</p>`; }
+    }
+    function trFinalNotify(F) {
+      const T = trState(); T.finSt = T.finSt || {}; const k = F.sym + ':' + F.tf, prev = T.finSt[k]; if (prev === F.key) return;
+      T.finSt[k] = F.key; saveUserData();
+      if (T.notify && prev && F.key === 'buy') nfShow(`🟢 ${trLabel(F.sym)} (${trTfLabel(F.tf)}): Gesamturteil KAUFEN`, `Alle Prüfungen bestanden. Einstieg ${trF(F.P.entry)} · Stop ${trF(F.P.stop)} · Ziel ${trF(F.P.target)}.`, 'stocks', 'trader');
+    }
+    trShowRec = (function (orig) { return function () { orig(); trFinalDraw(); }; })(trShowRec);
+    tr5Render = (function (orig) { return function (R) { orig(R); clearTimeout(tr5Render.t); tr5Render.t = setTimeout(trFinalDraw, 50); }; })(tr5Render);
+    // 5 Methoden: kein „unklar“ mehr – bei Widerspruch entscheidet die Tendenz (Durchschnitt)
+    tr5Verdict = function (R) {
+      const M = ia().methods, rows = [['tech', R.tech], ['news', R.news], ['ind', R.ind], ['vol', R.vol], ['stat', R.stat]], used = rows.filter(r => M[r[0]] && r[1]);
+      if (!used.length) return null;
+      const avg = used.reduce((s, r) => s + r[1][0], 0) / used.length;
+      return { key: avg >= 0.25 ? 'up' : avg <= -0.25 ? 'down' : 'flat', avg, n: used.length, weak: Math.abs(avg) < 0.75 };
+    };
+    // 5 Methoden wahlweise langfristig (Monats-Kerzen, ab 1 Jahr)
+    tr5Run = async function () {
+      const T = trState(), sym = T.symbol, tf = T.m5Long ? '1M' : T.tf, my = ++tr5Seq, el = document.getElementById('tr-5m'); if (!el) return;
+      try {
+        const c = await trCandles(sym, tf === '1y' ? '1M' : tf, tf === '1M' ? 3600000 : 120000);
+        if (my !== tr5Seq) return;
+        if (c.length < 40) { el.innerHTML = '<p class="text-[11px] text-slate-400">Für diesen Zeitraum gibt es zu wenig Kursdaten.</p>'; return; }
+        const cached = tr5News[sym] && Date.now() - tr5News[sym].at < 900000 ? tr5News[sym].items : undefined;
+        tr5Last = { sym, tf, R: tr5Compute(c, tf, cached) }; tr5Render(tr5Last.R);
+        if (cached !== undefined) return;
+        let news = null; try { news = await tr5NewsFor(sym); } catch (e) { news = null; }
+        if (my !== tr5Seq || sym !== trState().symbol) return;
+        tr5Last = { sym, tf, R: tr5Compute(c, tf, news) }; tr5Render(tr5Last.R);
+      } catch (e) { if (my === tr5Seq) el.innerHTML = `<p class="text-[11px] text-rose-300">⚠️ ${esc(e.message || e)}</p>`; }
+    };
+    tr5Render = (function (orig) {
+      return function (R) {
+        orig(R); const el = document.getElementById('tr-5m'), T = trState(); if (!el) return;
+        const v = tr5Verdict(R), lbl = el.querySelector('p.text-lg.font-black'); if (v && v.weak && v.key !== 'flat' && lbl) lbl.textContent += ' (schwach)';
+        el.insertAdjacentHTML('afterbegin', `<div class="flex gap-1.5"><button onclick="trState().m5Long=false;saveUserData();tr5Run()" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold ${!T.m5Long ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">Wie der Chart (${trTfLabel(T.tf)})</button><button onclick="trState().m5Long=true;saveUserData();tr5Run()" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold ${T.m5Long ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}">📅 Langfristig (Monate, ab 1 Jahr)</button></div>`);
+        if (T.m5Long) { const p = el.querySelector('p.text-\\[11px\\].text-slate-400'); if (p) p.innerHTML = p.innerHTML.replace(/Zeitraum [^·]+·/, 'Zeitraum Monate (Blick 1 Jahr voraus) ·'); }
+      };
+    })(tr5Render);
+
+    // ---------- Langfristig investieren (ab 1 Jahr): ETF-Check + beste ETFs ----------
+    const LT_ETFS = [['VT', 'Vanguard Total World (ganze Welt)'], ['VWRL.AS', 'Vanguard FTSE All-World'], ['IWDA.AS', 'iShares MSCI World'], ['VOO', 'Vanguard S&P 500'], ['VTI', 'Vanguard Total US Market'], ['QQQ', 'Invesco Nasdaq 100'], ['SCHD', 'Schwab US Dividend'], ['VEA', 'Vanguard Industrieländer ohne USA'], ['VWO', 'Vanguard Schwellenländer'], ['CHSPI.SW', 'iShares Core SPI (Schweiz)'], ['CSSMI.SW', 'iShares SMI (Schweiz)'], ['GLD', 'SPDR Gold']];
+    LT_ETFS.forEach(([s, n]) => { if (!TR_NAMES[s]) TR_NAMES[s] = n; });
+    function ltStats(m) {
+      const cl = m.map(x => x.close).filter(x => x > 0), n = cl.length; if (n < 24) return null;
+      const years = (n - 1) / 12, cagr = Math.pow(cl[n - 1] / cl[0], 1 / years) - 1;
+      let pos = 0, tot = 0; for (let i = 12; i < n; i++) { tot++; if (cl[i] > cl[i - 12]) pos++; }
+      let peak = cl[0], mdd = 0; cl.forEach(v => { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); });
+      const hi = Math.max(...cl), dd = cl[n - 1] / hi - 1, ma10 = trMean(cl.slice(-10)), above = cl[n - 1] > ma10, y1 = n > 12 ? cl[n - 1] / cl[n - 13] - 1 : null;
+      const score = (tot ? pos / tot : 0) * 4 + Math.max(-0.1, Math.min(0.2, cagr)) * 10 + mdd * 1.5 + (above ? 0.6 : -0.6);
+      return { years, cagr, p12: tot ? pos / tot : null, mdd, dd, above, ma10, y1, price: cl[n - 1], score };
+    }
+    function ltVerdict(sym, s) {
+      const cls = kscClassOf(sym), etf = cls === 'etf' || cls === 'index' || LT_ETFS.some(x => x[0] === sym) || /ETF|Index|Fund/i.test((trMeta[sym] || {}).name || TR_NAMES[sym] || '');
+      if (!s) return ['⚪ Zu wenig Geschichte', 'text-slate-300', 'Weniger als 2 Jahre Kursdaten – langfristig nicht beurteilbar.'];
+      if (!etf && s.dd < -0.2 && !s.above) return ['🔴 Nicht langfristig kaufen', 'text-rose-300', `Einzelwert, ${srP(s.dd)} unter dem Hoch und unter dem 10-Monats-Schnitt – fällt noch. Genau so ein Fall kann auch 30 % weiter fallen.`];
+      if (!etf) return ['🟠 Einzelwert – nur kleiner Teil', 'text-orange-300', 'Langfristig ist ein breiter ETF sicherer. Einzelaktien höchstens als kleiner Teil (z. B. max. 10 %).'];
+      if (s.p12 >= 0.7 && s.above) return ['🟢 Langfristig gut geeignet', 'text-emerald-300', `In ${fmtNum(s.p12 * 100, 0)} % aller 12-Monats-Zeiträume lag der Kurs danach höher. Trend intakt.`];
+      if (s.p12 >= 0.65) return ['🟡 Geeignet – in Raten kaufen', 'text-amber-300', `Langfristig gut (${fmtNum(s.p12 * 100, 0)} % positive Jahre), aber gerade unter dem 10-Monats-Schnitt. Nicht alles auf einmal – monatlich kleine Beträge.`];
+      return ['🟠 Langfristig eher schwach', 'text-orange-300', `Nur ${fmtNum((s.p12 || 0) * 100, 0)} % der 12-Monats-Zeiträume waren positiv.`];
+    }
+    let ltRank = null;
+    async function ltDraw() {
+      const el = document.getElementById('tr-lt'); if (!el) return;
+      const T = trState(), sym = T.symbol, monthly = T.ltMonthly > 0 ? +T.ltMonthly : 100;
+      let cur = '<p class="text-[11px] text-slate-400">prüft …</p>';
+      try {
+        const m = await trCandles(sym, '1M', 6 * 3600000), s = ltStats(m), V = ltVerdict(sym, s), px = s ? s.price : 0, q = px ? monthly / px : 0, fr = kscClassOf(sym) === 'crypto';
+        cur = `<div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5"><p class="text-[10px] text-slate-400">${esc(trLabel(sym))} · Blick ab 1 Jahr</p><p class="text-lg font-black ${V[1]}">${V[0]}</p><p class="text-[11px] text-slate-200">${V[2]}</p>
+          ${s ? `<div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-300 tabular-nums"><span>Ø pro Jahr: <b class="${trCls(s.cagr)}">${srP(s.cagr)}</b></span><span>Letzte 12 Monate: <b class="${trCls(s.y1 || 0)}">${s.y1 != null ? srP(s.y1) : '–'}</b></span><span>Grösster Absturz: <b class="text-rose-300">${srP(s.mdd)}</b></span><span>Unter dem Hoch: <b>${srP(s.dd)}</b></span></div>
+          <p class="text-[11px] text-slate-300">💡 Sparplan: <b>${fmtNum(monthly, 0)}</b> pro Monat ≈ <b>${fr ? fmtNum(q, 4) : q >= 1 ? Math.floor(q) : fmtNum(q, 2)}</b> Anteile${!fr && q < 1 ? ' (oder alle paar Monate 1 Anteil, oder ein Broker mit Bruchteilen)' : ''}. Lieber wenig und regelmässig als alles auf einmal.</p>` : ''}</div>`;
+      } catch (e) { cur = `<p class="text-[11px] text-rose-300">${esc(e.message || e)}</p>`; }
+      const rankHTML = () => ltRank ? `<div class="space-y-1">${ltRank.slice(0, 6).map((x, i) => `<button onclick="trdSym('${x.sym}')" class="w-full flex items-center gap-2 py-1.5 text-left" style="border-bottom:1px solid rgba(51,65,85,.55)"><span class="text-[10px] text-slate-500" style="width:1.2rem;flex:none">${i + 1}.</span><span class="flex-1 min-w-0"><span class="block text-[12px] font-bold text-white truncate">${esc(TR_NAMES[x.sym] || x.sym)}</span><span class="block text-[10px] text-slate-400">${fmtNum(x.s.p12 * 100, 0)} % positive Jahre · Ø ${srP(x.s.cagr)}/Jahr · ${x.s.above ? 'Trend intakt' : 'gerade schwächer'}</span></span><span class="text-[11px] font-bold ${ltVerdict(x.sym, x.s)[1]}" style="flex:none">${ltVerdict(x.sym, x.s)[0].split(' ')[0]}</span></button>`).join('')}</div>` : '<p class="text-[11px] text-slate-400">vergleicht ETFs …</p>';
+      el.innerHTML = cur + `<p class="text-xs font-bold text-white pt-1">🏆 Beste breite ETFs für ab 1 Jahr</p><div id="tr-lt-rank">${rankHTML()}</div>
+        <div class="flex items-center gap-2 pt-1"><label class="text-[11px] text-slate-400">Sparbetrag pro Monat</label><input inputmode="decimal" value="${monthly}" onchange="trState().ltMonthly=pNum(this.value)||100;saveUserData();ltDraw()" class="${IN}" style="max-width:7rem"></div>
+        <p class="text-[10px] text-slate-500">Rangliste aus echten Monatskursen der letzten Jahre: wie oft ein Jahr positiv war, Ø-Rendite, grösster Absturz und ob der Trend gerade intakt ist. Vergangenheit garantiert nichts – breite ETFs schwanken aber viel weniger als einzelne Aktien.</p>`;
+      if (!ltRank || Date.now() - ltRank.at > 6 * 3600000) {
+        const out = []; await Promise.all(LT_ETFS.map(async ([s]) => { try { const st = ltStats(await trCandles(s, '1M', 6 * 3600000)); if (st) out.push({ sym: s, s: st }); } catch (e) { } }));
+        out.sort((a, b) => b.s.score - a.s.score); ltRank = out; ltRank.at = Date.now();
+        const r = document.getElementById('tr-lt-rank'); if (r) r.innerHTML = rankHTML();
+      }
+    }
+    tr5Render = (function (orig) {
+      return function (R) {
+        orig(R); const box = document.getElementById('tr-5m'), card = box && box.parentElement;
+        if (card && !document.getElementById('tr-lt')) { card.insertAdjacentHTML('afterend', `<div class="${BOX}">${panelHead('wallet', 'Langfristig investieren (ab 1 Jahr)')}<div id="tr-lt" class="space-y-2"><p class="text-xs text-slate-400">prüft …</p></div></div>`); ltDraw(); }
+        else if (document.getElementById('tr-lt') && ltDraw.sym !== trState().symbol) { ltDraw.sym = trState().symbol; ltDraw(); }
+      };
+    })(tr5Render);
 
 </script>
 
