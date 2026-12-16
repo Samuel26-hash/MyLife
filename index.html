@@ -1063,7 +1063,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
               <button onclick="removeModule('${modId}')" class="text-slate-500 hover:text-rose-400 text-xs transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </div>
           </div>
-          <div>${safeAlert(modId) ? alertBanner(safeAlert(modId)) : ''}${contentHTML}</div>
+          <div>${safeAlert(modId) ? alertBanner(safeAlert(modId), modId) : ''}${contentHTML}</div>
         </div>
       `;
     }
@@ -3849,7 +3849,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     }
     function trackerCompact(key, linkFn) {
       const st = trackStats(key), t = trk(key), today = getTodayString();
-      const manual = TRACK_DEF[key].manual;
+      const manual = true;
       const link = linkFn ? `<button onclick="${linkFn}" class="font-semibold text-blue-400">Verlauf</button>` : '';
       if (st.weekly) {
         const w = st.week, ok = w.ok;
@@ -3891,8 +3891,8 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           ${w.map(d => cellHTML(key, d, false)).join('')}
           <span class="text-[10px] font-bold text-right ${cls}">${r.due ? r.done + '/' + r.due : ''}</span></div>`;
       }).join('');
-      const manualBtn = def.manual ? `<button onclick="toggleCheckin('${key}','${today}')" ${autoToday ? 'disabled' : ''} class="w-full py-3 rounded-xl font-bold transition ${st.todayState === 'done' ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
-          ${autoToday ? 'Heute erledigt ✓ (Training gespeichert)' : st.todayState === 'done' ? 'Heute erledigt ✓ – tippen zum Rückgängigmachen' : 'Heute nach Plan trainiert ✓'}</button>` : '';
+      const manualBtn = `<button onclick="toggleCheckin('${key}','${today}')" ${autoToday ? 'disabled' : ''} class="w-full py-3 rounded-xl font-bold transition ${st.todayState === 'done' ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
+          ${autoToday ? 'Heute erledigt ✓ (Eintrag gespeichert)' : st.todayState === 'done' ? 'Heute erledigt ✓ – tippen zum Rückgängigmachen' : 'Heute erledigt ✓ (ohne Eintrag)'}</button>`;
       const tiles = weekly
         ? tile('Serie', `${st.streak} Woche${st.streak === 1 ? '' : 'n'}`, 'text-amber-300') + tile('Ziel erreicht (8 Wo.)', st.rate === null ? '–' : fmtNum(st.rate, 0) + ' %', st.rate === null ? 'text-white' : st.rate >= 75 ? 'text-emerald-300' : 'text-rose-300') + tile('Diese Woche', `${st.week.done}/${st.week.due}`, st.week.ok ? 'text-emerald-300' : 'text-rose-300')
         : tile('Serie', st.streak + ' Tage', 'text-amber-300') + tile('Quote 30 Tage', st.rate === null ? '–' : fmtNum(st.rate, 0) + ' %', st.rate === null ? 'text-white' : st.rate >= 80 ? 'text-emerald-300' : 'text-rose-300') + tile('Heute', todayInfo(st.todayState)[0].replace('Heute ', ''), todayInfo(st.todayState)[1]);
@@ -3901,9 +3901,9 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           <div class="grid grid-cols-2 gap-2">${segBtn('x-mal pro Woche', weekly, `setTrackMode('${key}','weekly')`)}${segBtn('Feste Tage', !weekly, `setTrackMode('${key}','days')`)}</div>
           ${weekly
             ? `<div class="grid grid-cols-7 gap-1">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button onclick="setWeeklyGoal('${key}',${n})" class="py-1.5 rounded-lg text-xs font-bold ${t.weeklyGoal === n ? 'bg-blue-600 text-white' : 'bg-slate-950 border border-slate-700 text-slate-500'}">${n}×</button>`).join('')}</div>
-               <p class="text-[10px] text-slate-500">Eine Woche wird grün, sobald du ${t.weeklyGoal}× trainiert hast – egal an welchen Tagen.${def.manual ? ' Tippe auf einen Tag, um zu sehen, was du gemacht hast, oder ihn nachträglich abzuhaken.' : ' Tippe auf einen Tag, um zu sehen, was du gemacht hast.'}</p>`
+               <p class="text-[10px] text-slate-500">Eine Woche wird grün, sobald du ${t.weeklyGoal}× trainiert hast – egal an welchen Tagen. Tippe auf einen Tag, um ihn ohne Eintrag abzuhaken.</p>`
             : `<div class="grid grid-cols-7 gap-1">${WD.map((w, i) => `<button onclick="toggleTrackDay('${key}',${i})" class="py-1.5 rounded-lg text-xs font-bold ${t.days.includes(i) ? 'bg-blue-600 text-white' : 'bg-slate-950 border border-slate-700 text-slate-500'}">${w}</button>`).join('')}</div>
-               <p class="text-[10px] text-slate-500">An Pflicht-Tagen wird ein fehlender Eintrag rot. Andere Tage zählen als Ruhetag.${def.manual ? ' Tippe auf einen Tag, um zu sehen, was du gemacht hast, oder ihn nachträglich abzuhaken.' : key === 'nutrition' ? ' Tippe auf einen Tag, um seine Werte zu laden.' : ' Tippe auf einen Tag, um zu sehen, was du gemacht hast.'}</p>`}
+               <p class="text-[10px] text-slate-500">An Pflicht-Tagen wird ein fehlender Eintrag rot. Andere Tage zählen als Ruhetag. Tippe auf einen Tag, um ihn ohne Eintrag abzuhaken.</p>`}
         </div>`;
       return `<div class="${BOX}">
         ${panelHead('calendar-check', 'Tageszähler – ' + def.label)}
@@ -5579,17 +5579,17 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     }
     let dayCtx = null;
     function trackCellClick(key, d) {
-      if (key === 'nutrition') {
+      if (key === 'nutrition' && (dayEntries(key, d).length || trackState(key, d) === 'done' || (currentUser.nutritionLogs || []).some(l => l.date === d))) {
         const el = document.getElementById('nutr-date');
         if (el) { el.value = d; loadNutritionDay(d); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
-      if (TRACK_DEF[key].manual && !dayEntries(key, d).length && trackState(key, d) !== 'done') return toggleCheckin(key, d);
+      if (!dayEntries(key, d).length && trackState(key, d) !== 'done') return toggleCheckin(key, d);
       openDayDetail(key, d);
     }
     function openDayDetail(key, d) {
       dayCtx = { key, d };
       const s = trackState(key, d), entries = dayEntries(key, d);
-      const manualOnly = TRACK_DEF[key].manual && !entries.length && trk(key).checkins.includes(d);
+      const manualOnly = trk(key).checkins.includes(d);
       const color = s === 'done' ? 'text-emerald-300' : (s === 'missed' || s === 'open') ? 'text-rose-300' : 'text-slate-400';
       document.getElementById('day-title').textContent = `${['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][wdIdx(d)]}, ${fmtDate(d)}`;
       document.getElementById('day-body').innerHTML = `
@@ -5597,7 +5597,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         ${entries.length ? `<div class="space-y-2">${entries.map((e, i) => `<button onclick="runDayEntry(${i})" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-blue-500 text-left transition">
             <span class="text-xl">${e.icon}</span><span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-white truncate">${esc(e.title)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(e.sub)}</span></span><span class="text-xs text-blue-400 font-semibold">Ansehen</span></button>`).join('')}</div>`
           : `<p class="text-xs text-slate-400">${manualOnly ? 'Als erledigt abgehakt – ohne Details.' : 'An diesem Tag wurde nichts eingetragen.'}</p>`}
-        ${TRACK_DEF[key].manual && !entries.length && d <= getTodayString() ? `<button onclick="toggleCheckin('${key}','${d}');closeModal('modal-day')" class="w-full py-2.5 rounded-xl text-xs font-bold ${manualOnly ? 'bg-slate-800 text-slate-200' : 'bg-emerald-600 text-white'}">${manualOnly ? 'Abhaken rückgängig machen' : 'Als erledigt abhaken'}</button>` : ''}`;
+        ${!trackAutoDone(key, d) && d <= getTodayString() ? `<button onclick="toggleCheckin('${key}','${d}');closeModal('modal-day')" class="w-full py-2.5 rounded-xl text-xs font-bold ${manualOnly ? 'bg-slate-800 text-slate-200' : 'bg-emerald-600 text-white'}">${manualOnly ? 'Abhaken rückgängig machen' : 'Als erledigt abhaken'}</button>` : ''}`;
       dayCtx.entries = entries;
       document.getElementById('modal-day').classList.remove('hidden');
     }
@@ -6297,14 +6297,14 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     const MG_CNAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', BNB: 'BNB', DOGE: 'Dogecoin', ADA: 'Cardano' };
     async function mgCryptoRows(sym, tf) {
       const base = sym.split('-')[0].toUpperCase(), q = sym.split('-')[1].toUpperCase() === 'EUR' ? 'EUR' : 'USDT';
-      const iv = { '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d', '1w': '1w', '1M': '1M', '1y': '1M' }[tf] || '1d';
+      const iv = { '1m': '1m', '5m': '5m', '30m': '30m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d', '1w': '1w', '1M': '1M', '1y': '1M' }[tf] || '1d';
       let rows = null, src = '';
       try {
         const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${base}${q}&interval=${iv}&limit=1000`);
         if (!r.ok) throw new Error('Binance ' + r.status);
         rows = (await r.json()).map(k => [Math.floor(k[0] / 1000), +k[1], +k[2], +k[3], +k[4], +k[5]]); src = 'Binance';
       } catch (e) {
-        const g = { '15m': 900, '1h': 3600, '4h': 21600 }[tf] || 86400;
+        const g = { '1m': 60, '5m': 300, '30m': 1800, '15m': 900, '1h': 3600, '4h': 21600 }[tf] || 86400;
         const r = await fetch(`https://api.exchange.coinbase.com/products/${base}-${q === 'EUR' ? 'EUR' : 'USD'}/candles?granularity=${g}`);
         if (!r.ok) throw new Error('Binance & Coinbase nicht erreichbar');
         rows = (await r.json()).map(k => [k[0], +k[3], +k[2], +k[1], +k[4], +k[5]]).sort((a, b) => a[0] - b[0]); src = 'Coinbase';
@@ -15639,7 +15639,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (cls === 'all') return [...new Set(TR_CATS.flatMap(c => c[2].concat(KSC_EXTRA[c[0]] || [])).concat(kscWatchSyms()))];
       const c = TR_CATS.find(c => c[0] === cls); return c ? [...new Set(c[2].concat(KSC_EXTRA[cls] || []))] : [];
     }
-    const kscTtl = tf => ['15m', '1h'].includes(tf) ? 60000 : tf === '4h' ? 180000 : 600000;
+    const kscTtl = tf => ['1m', '5m', '15m', '30m', '1h'].includes(tf) ? 60000 : tf === '4h' ? 180000 : 600000;
     const kscName = s => TR_NAMES[s] || KSC_NAMES[s] || (trMeta[s] && trMeta[s].name) || s;
 
     function renderScanner() {
@@ -15766,7 +15766,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       });
     }
     function kscGo(p) { kscPage = Math.max(1, p); kscDraw(); const l = document.getElementById('ksc-list'); if (l) l.scrollTop = 0; }
-    const kscPerLabel = tf => ({ '15m': '15 Minuten', '1h': '1 Stunde', '4h': '4 Stunden', '1d': '24 Stunden', '1w': 'Woche', '1M': 'Monat', '1y': '12 Monate' })[tf] || tf;
+    const kscPerLabel = tf => ({ '1m': '1 Minute', '5m': '5 Minuten', '30m': '30 Minuten', '15m': '15 Minuten', '1h': '1 Stunde', '4h': '4 Stunden', '1d': '24 Stunden', '1w': 'Woche', '1M': 'Monat', '1y': '12 Monate' })[tf] || tf;
     function kscOpen(sym) {
       const T = trState(), S = kscState(), c = TR_CATS.find(c => c[2].includes(sym));
       if (c) T.cat = c[0];
@@ -16930,7 +16930,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       return { h, n: r.length, pUp: r.filter(x => x > 0).length / r.length, med, q25: trQ(r, 0.25), q75: trQ(r, 0.75), likely: p * (1 + med), lo: p * (1 + trQ(r, 0.25)), hi: p * (1 + trQ(r, 0.75)), lvl };
     }
     // Hätte die Einstiegs-Regel (Rücksetzer → grüne Kerze, Stop unter Rücksetzer, Ziel 1,5× Risiko) bei diesem Wert früher funktioniert?
-    function trBacktest(c) {
+    function trRuleTest(c) {
       const n = c.length, cl = c.map(x => x.close), e9 = trEma(cl, 9), e21 = trEma(cl, 21), rsi = iaRSI(cl); let N = 0, W = 0, sumR = 0;
       for (let i = 30; i < n - 2; i++) {
         const last = c[i], prev = c[i - 1], red = x => x.close < x.open;
@@ -16962,7 +16962,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     async function trFinalCompute() {
       const T = trState(), sym = T.symbol, tf = T.tf, R = trModels[sym + ':' + tf], A = R && R.d && R.d.sr; if (!A) return null;
       const c = await trCandles(sym, tf === '1y' ? '1M' : tf, 120000);
-      const edge = trEdge(c, tf), bt = trBacktest(c), P = A.plan, v5 = tr5Last && tr5Last.sym === sym && tr5Last.tf === (T.m5Long ? '1M' : tf) ? tr5Verdict(tr5Last.R) : null;
+      const edge = trEdge(c, tf), bt = trRuleTest(c), P = A.plan, v5 = tr5Last && tr5Last.sym === sym && tr5Last.tf === (T.m5Long ? '1M' : tf) ? tr5Verdict(tr5Last.R) : null;
       const checks = [
         ['Trend auf diesem Zeitraum steigt', A.trend === 'up', A.trend === 'up' ? srP(A.chgK) + ' (' + A.kTxt + ')' : A.trend === 'down' ? 'fällt ' + srP(A.chgK) : 'seitwärts', true],
         ['Guter Einstiegs-Moment (nach Rücksetzer)', !!P && P.st === 'ready', P ? PLAN_ST[P.st][1] : '–', true],
@@ -17105,6 +17105,284 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       };
     })(tr5Render);
 
+</script>
+
+<script>
+    // =====================================================================
+    //  MYLIFE V16.6 – Abhaken ohne Eintrag in allen Tools ·
+    //  Investment-Finder (Kurzfristig / Langfristig) mit Live-Watchlist
+    // =====================================================================
+
+    // ---------- 1. Abhaken ohne Eintrag ----------
+    const OK_TRACK = { social_media: 'social', books: 'reading', screentime: 'screen', lifestyle: 'hygiene' };
+    const okKey = id => OK_TRACK[id] || id;
+    const _moduleAlert166 = moduleAlert;
+    moduleAlert = function (id) {
+      if (!currentUser) return '';
+      const today = getTodayString();
+      if ((currentUser.alertOk || {})[id] === today) return '';
+      const k = okKey(id), t = currentUser.trackers[k];
+      // Gestern grün abgehakt → kein Rot mehr (ausser beim Wochenziel der letzten Woche)
+      if (t && !t.weeklyGoal && (t.checkins || []).includes(addDays(today, -1))) return '';
+      return _moduleAlert166(id);
+    };
+    function alertDone(id) {
+      const today = getTodayString(), y = addDays(today, -1), k = okKey(id), t = currentUser.trackers[k];
+      (currentUser.alertOk = currentUser.alertOk || {})[id] = today;
+      if (t && TRACK_DEF[k]) { t.checkins = t.checkins || []; if (!trackDone(k, y)) t.checkins.push(y); }
+      saveUserData(); renderDashboard();
+    }
+    alertBanner = function (text, id) {
+      return `<div class="alert-banner p-2.5 mb-3 rounded-xl bg-rose-500/15 border border-rose-500/50 text-xs font-semibold text-rose-200 space-y-2"><div class="flex items-start gap-2"><span>⚠️</span><span>${esc(text)}</span></div>
+        ${id ? `<button onclick="alertDone('${id}')" class="w-full py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white">✓ Erledigt (ohne Eintrag)</button>` : ''}</div>`;
+    };
+
+    // ---------- 2. Investment-Finder ----------
+    const IV_TF = [['1m', '1 Min'], ['5m', '5 Min'], ['15m', '15 Min'], ['30m', '30 Min'], ['1h', '1 h'], ['4h', '4 h'], ['1d', '24 h']];
+    const IV_CLS = [['stocks', '📈 Aktien'], ['etf', '🧺 ETFs'], ['crypto', '🪙 Krypto'], ['commodity', '🛢️ Rohstoffe'], ['fx', '💱 Devisen'], ['all', 'Alle']];
+    const IV_YEARS = [[2, '1–2 Jahre'], [5, '5 Jahre'], [10, '10 Jahre +']];
+    const IV_CCY = ['CHF', 'USD', 'EUR', 'GBP'];
+    let ivRes = null, ivRun = 0, ivBusy = '', ivTimer = null, ivPrices = {};
+
+    function ivState() {
+      const T = trState(); const F = T.fin = T.fin || {};
+      if (!['short', 'long'].includes(F.type)) F.type = 'short';
+      if (!['long', 'short', 'all'].includes(F.side)) F.side = 'long';
+      if (!IV_TF.some(x => x[0] === F.tf)) F.tf = '15m';
+      if (!IV_YEARS.some(x => x[0] === F.years)) F.years = 5;
+      if (!IV_CLS.some(x => x[0] === F.cls)) F.cls = 'stocks';
+      if (!IV_CCY.includes(F.ccy)) F.ccy = 'CHF';
+      if (!Array.isArray(T.plan)) T.plan = [];
+      return F;
+    }
+    const ivChip = (on, fn, l, c) => `<button onclick="${fn}" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${on ? (c || 'bg-blue-600 text-white') : 'bg-slate-900 text-slate-400 border border-slate-800'}">${l}</button>`;
+    const ivRow = chips => `<div class="flex gap-1.5 overflow-x-auto pb-1">${chips}</div>`;
+    const ivTfLabel = tf => (IV_TF.find(x => x[0] === tf) || [])[1] || trTfLabel(tf);
+    const ivName = s => TR_NAMES[s] || kscName(s);
+    const ivTtl = tf => tf === '1m' ? 20000 : ['5m', '15m'].includes(tf) ? 45000 : ['30m', '1h'].includes(tf) ? 60000 : 300000;
+    function ivSymbols(cls) {
+      const of = c => [...new Set(((TR_CATS.find(x => x[0] === c) || [0, 0, []])[2]).concat(KSC_EXTRA[c] || []))];
+      const list = cls === 'all' ? ['stocks', 'etf', 'crypto', 'commodity', 'fx'].flatMap(of) : of(cls);
+      const own = kscWatchSyms().filter(s => kscClassOf(s) !== 'index' && (cls === 'all' || kscClassOf(s) === cls));
+      return [...new Set(list.concat(own))];
+    }
+    async function ivPool(items, fn) {
+      const q = items.slice();
+      await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) await fn(q.shift()); }));
+    }
+
+    function ivHTML() {
+      const F = ivState(), short = F.type === 'short';
+      return `<div class="${BOX}">${panelHead('target', 'Investment-Finder')}
+          <div class="grid grid-cols-2 gap-1">${segBtn('⚡ Kurzfristig', short, "ivSet('type','short')")}${segBtn('🌱 Langfristig', !short, "ivSet('type','long')")}</div>
+          ${short ? `${ivRow(ivChip(F.side === 'long', "ivSet('side','long')", '▲ Long', 'bg-emerald-600 text-white') + ivChip(F.side === 'short', "ivSet('side','short')", '▼ Short', 'bg-rose-600 text-white') + ivChip(F.side === 'all', "ivSet('side','all')", 'Beide'))}
+            ${ivRow(IV_TF.map(([k, l]) => ivChip(F.tf === k, `ivSet('tf','${k}')`, l)).join(''))}`
+          : ivRow(IV_YEARS.map(([k, l]) => ivChip(F.years === k, `ivSet('years',${k})`, l)).join(''))}
+          ${ivRow(IV_CLS.map(([k, l]) => ivChip(F.cls === k, `ivSet('cls','${k}')`, l)).join(''))}
+          <button onclick="ivSearch()" class="w-full py-3 rounded-xl text-sm font-bold bg-blue-600 text-white">🔍 Beste finden</button>
+          <div id="iv-res" class="space-y-2">${ivResHTML()}</div>
+          <p class="text-[10px] text-slate-500">${short ? 'Einstieg = Ausbruch über den Widerstand (Long) bzw. unter die Unterstützung (Short). Wann der Kurs dort ankommt, kann niemand voraussagen – du bekommst die Marke und die Live-Meldung. Kurse können je nach Börse verzögert sein. Short (z. B. als CFD) kann sehr schnell viel verlieren.' : 'Rangliste aus den Kursen der Vergangenheit. Sie garantiert keine Gewinne.'} Keine Finanzberatung.</p>
+        </div>
+        <div class="${BOX}">${panelHead('star', 'Meine Live-Watchlist')}<div id="iv-plan" class="space-y-2">${ivPlanHTML()}</div></div>`;
+    }
+    function ivRedraw() { const el = document.getElementById('iv-box'); if (el) { el.innerHTML = ivHTML(); if (window.lucide) try { lucide.createIcons(); } catch (e) { } } }
+    function ivSet(k, v) { const F = ivState(); if (F[k] === v) return; F[k] = v; ivRun++; ivRes = null; ivBusy = ''; saveUserData(); ivRedraw(); }
+
+    // --- 5 Analysen ---
+    function ivFive(c, tf, news, side) {
+      const R = tr5Compute(c, tf, news), M = ia().methods, dir = side === 'long' ? 1 : -1;
+      const used = ['tech', 'news', 'ind', 'vol', 'stat'].filter(k => M[k] && R[k]);
+      return { ok: used.filter(k => R[k][0] * dir > 0).length, n: used.length };
+    }
+    // --- Kurzfristig: Ausbruchs-Marke ---
+    function ivSetup(c, side) {
+      const win = c.slice(-22, -2), p = c[c.length - 1].close, atr = srAtr(c) || p * 0.003;
+      const long = side === 'long', level = long ? Math.max(...win.map(x => x.high)) : Math.min(...win.map(x => x.low));
+      const dir = long ? 1 : -1, entry = level + dir * 0.1 * atr, stop = level - dir * atr, target = entry + 2 * (entry - stop);
+      const dist = (entry - p) * dir / atr;          // > 0: Marke noch nicht erreicht
+      return { side, level, entry, stop, target, atr, p, dist };
+    }
+    function ivStatus(x, p, open) {
+      if (x.type === 'long') return ['🌱 Langfristig – Einstieg jederzeit (am besten in Raten)', 'text-emerald-300', 'ok'];
+      const dir = x.side === 'long' ? 1 : -1, word = x.side === 'long' ? 'Kaufen' : 'Short eröffnen', over = x.side === 'long' ? 'über' : 'unter';
+      if ((p - x.target) * dir >= 0) return ['🎯 Ziel erreicht – Gewinn sichern', 'text-violet-300', 'done'];
+      if ((p - x.stop) * dir <= 0) return ['⛔ Stop-Marke erreicht – Idee ungültig', 'text-rose-300', 'dead'];
+      if (open === false) return [`⏸️ Börse zu – nach Öffnung: ${word}, sobald Kurs ${over} ${trF(x.entry)}`, 'text-slate-300', 'wait'];
+      if ((p - x.entry) * dir < 0) return [`⏳ Warten: ${word}, sobald Kurs ${over} ${trF(x.entry)} (noch ${fmtNum(Math.abs(x.entry / p - 1) * 100, 2)} %)`, 'text-amber-300', 'wait'];
+      if ((p - x.entry) * dir <= x.atr * 0.8) return [`🟢 JETZT: ${word}`, 'text-emerald-300', 'now'];
+      return ['🟠 Schon zu weit gelaufen – nicht hinterherspringen', 'text-orange-300', 'late'];
+    }
+
+    async function ivSearch() {
+      const F = Object.assign({}, ivState()), run = ++ivRun, syms = ivSymbols(F.cls);
+      let done = 0, out = [];
+      const prog = () => { ivBusy = `Prüfe … ${done}/${syms.length}`; const el = document.getElementById('iv-res'); if (el && run === ivRun) el.innerHTML = ivResHTML(); };
+      ivRes = null; prog();
+      await ivPool(syms, async sym => {
+        if (run !== ivRun) return;
+        try {
+          if (F.type === 'short') {
+            const c = await trCandles(sym, F.tf, ivTtl(F.tf));
+            if (c.length >= 40) (F.side === 'all' ? ['long', 'short'] : [F.side]).forEach(side => {
+              const S = ivSetup(c, side), open = trSession(sym).open;
+              if (S.dist > 1 || S.dist < -0.9) return;   // nur: kurz davor oder gerade durchgebrochen
+              if ((c[c.length - 1].close - S.stop) * (side === 'long' ? 1 : -1) <= 0) return;
+              const five = ivFive(c, F.tf, undefined, side);
+              if (five.ok < 2) return;
+              out.push(Object.assign({ sym, type: 'short', tf: F.tf, open, five, c }, S));
+            });
+          } else {
+            const m = await trCandles(sym, '1M', 6 * 3600000), cut = F.years * 12 + 1, s = ltStats(m.slice(-Math.max(25, cut)));
+            if (s && m.length >= Math.min(cut, F.years * 12 * 0.8)) out.push({ sym, type: 'long', side: 'long', years: F.years, s, p: s.price });
+          }
+        } catch (e) { }
+        done++; if (done % 3 === 0) prog();
+      });
+      if (run !== ivRun) return;
+      if (F.type === 'short') {
+        const rank = x => x.five.ok / Math.max(1, x.five.n) * 10 + (x.dist <= 0 ? 3 : 2) + (x.open ? 4 : 0) - Math.abs(x.dist);
+        out.sort((a, b) => rank(b) - rank(a)); out = out.slice(0, 8);
+        ivBusy = 'Prüfe Nachrichten …'; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
+        await Promise.all(out.slice(0, 5).map(async x => { try { x.five = ivFive(x.c, x.tf, await tr5NewsFor(x.sym), x.side); } catch (e) { } }));
+        out.sort((a, b) => rank(b) - rank(a));
+      } else { out.sort((a, b) => b.s.score - a.s.score); out = out.slice(0, 12); }
+      if (run !== ivRun) return;
+      out.forEach(x => delete x.c);
+      ivBusy = ''; ivRes = out; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
+    }
+
+    const ivSame = (a, b) => a.sym === b.sym && a.type === b.type && a.side === b.side && (a.type === 'short' ? a.tf === b.tf : a.years === b.years);
+    const ivKind = x => x.type === 'long' ? `Kauf · Long · Langfristig (${(IV_YEARS.find(y => y[0] === x.years) || [])[1] || ''})` : `${x.side === 'long' ? 'Kauf · Long' : 'Verkauf · Short'} · Kurzfristig ${ivTfLabel(x.tf)}`;
+    function ivResHTML() {
+      if (ivBusy) return `<p class="text-xs text-slate-400">${ivBusy}</p>`;
+      if (!ivRes) return '';
+      if (!ivRes.length) return '<p class="text-xs text-amber-300">Gerade steht nichts kurz vor einem passenden Ausbruch. Warte ein paar Kerzen oder wähle eine andere Zeit / Kategorie.</p>';
+      const plan = trState().plan;
+      return ivRes.map((x, i) => {
+        const added = plan.some(y => ivSame(x, y));
+        let info;
+        if (x.type === 'short') {
+          const st = ivStatus(x, x.p, x.open), full = x.five.n && x.five.ok === x.five.n;
+          info = `<p class="text-[11px] font-bold ${x.side === 'long' ? 'text-emerald-300' : 'text-rose-300'}">${ivKind(x)} · ${x.five.ok}/${x.five.n} Analysen ${full ? '✅' : ''}</p>
+            <p class="text-[11px] ${st[1]}">${st[0]}</p>
+            <p class="text-[10px] text-slate-400">Stop ${trF(x.stop)} · Ziel ${trF(x.target)}</p>`;
+        } else {
+          const V = ltVerdict(x.sym, x.s);
+          info = `<p class="text-[11px] font-bold ${V[1]}">${V[0]}</p>
+            <p class="text-[10px] text-slate-400">Ø ${srP(x.s.cagr)} pro Jahr · ${x.s.p12 == null ? '' : fmtNum(x.s.p12 * 100, 0) + ' % positive Jahre · '}grösster Absturz ${srP(x.s.mdd)}</p>`;
+        }
+        return `<div class="p-2.5 rounded-xl border ${i === 0 ? 'border-amber-500/60 bg-amber-500/10' : 'border-slate-800 bg-slate-950/70'} flex items-center gap-2">
+          <div class="min-w-0 flex-1"><p class="text-[13px] font-bold text-white truncate">${i === 0 ? '🏆 ' : (i + 1) + '. '}${esc(ivName(x.sym))}</p>${info}</div>
+          <button onclick="ivAdd(${i})" ${added ? 'disabled' : ''} class="shrink-0 px-2.5 py-2 rounded-xl text-[11px] font-bold ${added ? 'bg-slate-800 text-slate-400' : 'bg-emerald-600 text-white'}">${added ? '✓ drin' : '+ Hinzufügen'}</button></div>`;
+      }).join('');
+    }
+    function ivAdd(i) {
+      const x = ivRes && ivRes[i], T = trState(); if (!x || T.plan.some(y => ivSame(x, y))) return;
+      const p = { id: uid(), sym: x.sym, type: x.type, side: x.side, added: Date.now(), last: x.p };
+      if (x.type === 'short') Object.assign(p, { tf: x.tf, entry: x.entry, stop: x.stop, target: x.target, atr: x.atr });
+      else Object.assign(p, { years: x.years, score: x.s.score });
+      T.plan.push(p); if (!T.watch.includes(x.sym)) T.watch.push(x.sym);
+      saveUserData(); ivRedraw(); ivRefresh();
+    }
+    function ivRemove(id) { const T = trState(); T.plan = T.plan.filter(x => x.id !== id); if (T.planView === id) T.planView = null; saveUserData(); ivRedraw(); }
+    function ivChart(id) {
+      const T = trState(), x = T.plan.find(y => y.id === id); if (!x) return;
+      const c = kscClassOf(x.sym); if (TR_CATS.some(y => y[0] === c)) T.cat = c;
+      T.symbol = x.sym; T.tf = x.type === 'short' ? x.tf : x.years <= 2 ? '1w' : '1M'; T.planView = x.id;
+      saveUserData(); setWsTab('trader');
+    }
+
+    // --- Geld aufteilen & Währung ---
+    async function ivToCHF(cur) {
+      let f = 1, c = String(cur || 'USD');
+      if (c === 'GBp') { c = 'GBP'; f = 0.01; } if (c === 'USDT') c = 'USD';
+      if (c === 'CHF') return f;
+      const k = await trCandles(c + 'CHF=X', '1d', 600000); return k[k.length - 1].close * f;
+    }
+    function ivWeights(list) {
+      const w = list.map(x => {
+        if (x.type === 'short') return 1 / Math.max(0.002, Math.abs(x.entry - x.stop) / x.entry);
+        const cls = kscClassOf(x.sym);
+        return Math.max(0.3, x.score || 1) * (cls === 'etf' ? 1 : cls === 'crypto' ? 0.25 : 0.5);
+      });
+      const sum = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / sum);
+    }
+    function ivPlanHTML() {
+      const F = ivState(), T = trState();
+      if (!T.plan.length) return '<p class="text-xs text-slate-400">Noch leer. Oben „Beste finden“ und dann „+ Hinzufügen“.</p>';
+      const group = (type, title, key) => {
+        const list = T.plan.filter(x => x.type === type); if (!list.length) return '';
+        const total = T[key] > 0 ? T[key] : 0;
+        const live = list.filter(x => { const k = (ivPrices[x.id] || {}).kind; return type === 'long' || !['done', 'dead', 'late'].includes(k); });
+        const W = ivWeights(live);
+        return `<p class="text-xs font-black text-white pt-1">${title}</p>
+          <div class="flex gap-2 items-end"><div class="flex-1"><label class="${LBL}">Gesamt-Betrag</label><input inputmode="decimal" value="${total || ''}" placeholder="z. B. 1000" onchange="trState().${key}=pNum(this.value)||0;saveUserData();ivRedraw();ivRefresh()" class="${IN}"></div>
+            <select onchange="ivState().ccy=this.value;saveUserData();ivRedraw();ivRefresh()" class="${IN}" style="width:6rem">${IV_CCY.map(c => `<option ${F.ccy === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          ${list.map(x => {
+            const q = ivPrices[x.id] || {}, i = live.indexOf(x), cur = q.cur || '', amt = total && i >= 0 ? total * W[i] : 0;
+            let money = '';
+            if (amt && q.fx && q.p) {
+              const frac = ['crypto', 'fx'].includes(kscClassOf(x.sym)), raw = amt * q.fx / q.p, n = frac ? raw : Math.floor(raw * 100) / 100;
+              money = `<p class="text-[12px] text-white">💰 <b>${fmtNum(amt, 2)} ${F.ccy}</b> ≈ ${fmtNum(n, frac ? 4 : 2)} Stück${x.type === 'short' ? ` · Verlust beim Stop ca. <span class="text-rose-300">${fmtNum(amt * Math.abs(x.entry - x.stop) / x.entry, 2)} ${F.ccy}</span>` : ''}</p>`;
+            } else if (amt) money = `<p class="text-[12px] text-white">💰 <b>${fmtNum(amt, 2)} ${F.ccy}</b></p>`;
+            return `<div class="p-2.5 rounded-xl border ${q.kind === 'now' ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-slate-800 bg-slate-950/70'} space-y-1">
+              <div class="flex items-center justify-between gap-2"><p class="text-[13px] font-bold text-white truncate">${esc(ivName(x.sym))}</p><p class="text-xs font-bold tabular-nums text-white shrink-0">${q.p ? trF(q.p) + ' ' + esc(cur) : '…'}</p></div>
+              <p class="text-[11px] font-bold ${x.side === 'long' ? 'text-emerald-300' : 'text-rose-300'}">${ivKind(x)}</p>
+              <p class="text-[11px] ${q.color || 'text-slate-400'}">${q.text || (q.err ? '⚠️ Keine Kursdaten' : 'lädt …')}</p>
+              ${x.type === 'short' ? `<p class="text-[10px] text-slate-400">Einstieg ${trF(x.entry)} · Stop ${trF(x.stop)} · Ziel ${trF(x.target)}</p>` : ''}
+              ${money}
+              <div class="flex gap-2 pt-1"><button onclick="ivChart('${x.id}')" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white">📈 Live-Chart</button><button onclick="ivRemove('${x.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 border border-slate-800 text-slate-400">✕</button></div></div>`;
+          }).join('')}`;
+      };
+      return group('short', '⚡ Kurzfristig', 'totalShort') + group('long', '🌱 Langfristig', 'totalLong');
+    }
+    async function ivRefresh() {
+      clearTimeout(ivTimer);
+      const T = trState(), F = ivState();
+      if (!T.plan.length || !document.getElementById('iv-plan')) return;
+      await ivPool(T.plan, async x => {
+        try {
+          const tf = x.type === 'short' ? x.tf : '1d', c = await trCandles(x.sym, tf, ivTtl(tf));
+          const p = c[c.length - 1].close, cur = (trMeta[x.sym] || {}).currency || 'USD';
+          let fx = null; try { fx = await ivToCHF(F.ccy) / await ivToCHF(cur); } catch (e) { }
+          const st = ivStatus(x, p, trSession(x.sym).open), prev = (ivPrices[x.id] || {}).kind;
+          ivPrices[x.id] = { p, cur, fx, text: st[0], color: st[1], kind: st[2] };
+          if (T.notify && st[2] === 'now' && prev && prev !== 'now') nfShow(`${x.side === 'long' ? '🟢 Jetzt kaufen' : '🔴 Jetzt Short'}: ${ivName(x.sym)}`, `Marke ${trF(x.entry)} erreicht · Stop ${trF(x.stop)} · Ziel ${trF(x.target)}`, 'stocks', 'market');
+        } catch (e) { ivPrices[x.id] = { err: true }; }
+      });
+      const el = document.getElementById('iv-plan'); if (!el) return;
+      if (!el.contains(document.activeElement)) el.innerHTML = ivPlanHTML();
+      ivTimer = setTimeout(() => { if (document.visibilityState !== 'hidden') ivRefresh(); else ivTimer = setTimeout(ivRefresh, 30000); }, 30000);
+    }
+
+    renderInvestWs = (function (orig) { return function (tab) { return tab === 'market' ? `<div id="iv-box">${ivHTML()}</div>` + orig(tab) : orig(tab); }; })(renderInvestWs);
+    afterInvestRender = (function (orig) { return function () { const r = orig(); if (ws.tab === 'market') ivRefresh(); return r; }; })(afterInvestRender);
+
+    // --- Live-Chart passt zur Auswahl (Zeit, Long/Short, Marken) ---
+    function ivViewed() { const T = trState(); return (T.plan || []).find(x => x.id === T.planView && x.sym === T.symbol) || null; }
+    trDrawLines = (function (orig) {
+      return function () {
+        orig(); const x = trSeries && ivViewed(); if (!x || x.type !== 'short') return;
+        try {
+          [[x.entry, '#eab308', x.side === 'long' ? 'Kauf ab' : 'Short ab'], [x.stop, '#f43f5e', 'Stop'], [x.target, '#a78bfa', 'Ziel']]
+            .forEach(([price, color, title]) => trLines.push(trSeries.createPriceLine({ price, color, lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title })));
+        } catch (e) { }
+      };
+    })(trDrawLines);
+    renderTraderWs = (function (orig) {
+      return function () {
+        const x = ivViewed(), h = orig(); if (!x) return h;
+        return `<div class="p-3 rounded-2xl border border-amber-500/60 bg-amber-500/10 space-y-1"><p class="text-xs font-black text-white">${esc(ivName(x.sym))} · ${ivKind(x)}</p>
+          ${x.type === 'short' ? `<p class="text-[11px] text-slate-200">${x.side === 'long' ? 'Kaufen über' : 'Short unter'} ${trF(x.entry)} · Stop ${trF(x.stop)} · Ziel ${trF(x.target)}</p>${x.side === 'short' ? '<p class="text-[10px] text-amber-200">Die Kaufen/Halten-Urteile weiter unten gelten nur für Long.</p>' : ''}` : ''}
+          <button onclick="trState().planView=null;saveUserData();setWsTab('market')" class="text-[11px] font-bold text-blue-300">‹ Zurück zur Watchlist</button></div>` + h;
+      };
+    })(renderTraderWs);
+
+    // --- Neue Zeiten 1 / 5 / 30 Min auch im Live-Chart ---
+    TR_TF.splice(0, 0, ['1m', '1 Min'], ['5m', '5 Min']);
+    TR_TF.splice(TR_TF.findIndex(x => x[0] === '1h'), 0, ['30m', '30 Min']);
+    Object.assign(TR_HZ, { '1m': [15, '15 Minuten', 0.8], '5m': [12, '1 Stunde', 0.8], '30m': [16, '8 Stunden', 0.75] });
+    Object.assign(SR_LOOK, { '1m': [5, 'letzte 5 Minuten'], '5m': [6, 'letzte 30 Minuten'], '30m': [4, 'letzte 2 Stunden'] });
 </script>
 
 <script>
