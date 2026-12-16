@@ -158,7 +158,7 @@ async function yahoo(url, ttl) {
 // =====================================================================
 //  2. KRYPTO ohne Yahoo: Binance → Coinbase
 // =====================================================================
-const BIN_TF = { '15m': ['15m'], '1h': ['1h'], '4h': ['4h'], '1d': ['1d'], '1w': ['1w'], '1M': ['1M'], '1y': ['1M', 'year'] };
+const BIN_TF = { '1m': ['1m'], '5m': ['5m'], '30m': ['30m'], '15m': ['15m'], '1h': ['1h'], '4h': ['4h'], '1d': ['1d'], '1w': ['1w'], '1M': ['1M'], '1y': ['1M', 'year'] };
 async function binanceCandles(symbol, tf) {
   const base = symbol.split('-')[0], quote = symbol.split('-')[1] === 'EUR' ? 'EUR' : 'USDT';
   const [iv, group] = BIN_TF[tf] || ['1d'];
@@ -176,7 +176,7 @@ async function binanceCandles(symbol, tf) {
   }
   throw new Error(last || 'Binance nicht erreichbar');
 }
-const CB_TF = { '15m': [900], '1h': [3600], '4h': [3600, 4], '1d': [86400], '1w': [86400, 7], '1M': [86400, 'month'], '1y': [86400, 'year'] };
+const CB_TF = { '1m': [60], '5m': [300], '30m': [900, 2], '15m': [900], '1h': [3600], '4h': [3600, 4], '1d': [86400], '1w': [86400, 7], '1M': [86400, 'month'], '1y': [86400, 'year'] };
 async function coinbaseCandles(symbol, tf) {
   const base = symbol.split('-')[0], quote = symbol.split('-')[1] === 'USDT' ? 'USD' : symbol.split('-')[1];
   const [gran, group] = CB_TF[tf] || [86400];
@@ -193,7 +193,7 @@ async function coinbaseCandles(symbol, tf) {
 // =====================================================================
 //  3. TWELVE DATA (nur wenn TWELVE_KEY in Cloudflare hinterlegt ist)
 // =====================================================================
-const TD_TF = { '15m': ['15min'], '1h': ['1h'], '4h': ['4h'], '1d': ['1day'], '1w': ['1week'], '1M': ['1month'], '1y': ['1month', 'year'] };
+const TD_TF = { '1m': ['1min'], '5m': ['5min'], '30m': ['30min'], '15m': ['15min'], '1h': ['1h'], '4h': ['4h'], '1d': ['1day'], '1w': ['1week'], '1M': ['1month'], '1y': ['1month', 'year'] };
 const TD_SPECIAL = { '^GSPC': 'SPX', '^NDX': 'NDX', '^DJI': 'DJI', '^GDAXI': 'DAX', '^FTSE': 'UKX', '^N225': 'N225', '^SSMI': 'SMI', '^STOXX50E': 'SX5E', 'GC=F': 'XAU/USD', 'SI=F': 'XAG/USD', 'CL=F': 'WTI/USD', 'NG=F': 'NG/USD', 'HG=F': 'XCU/USD', 'JPY=X': 'USD/JPY' };
 const TD_EX = { SW: 'SIX', DE: 'XETR', AS: 'Euronext', PA: 'Euronext', L: 'LSE', MI: 'MTA', TO: 'TSX' };
 function tdSymbol(s) {
@@ -240,12 +240,13 @@ function cleanRows(rows) {
 //  KERZEN für den Live-Trader – mit allen Ersatz-Quellen
 // =====================================================================
 const CANDLE_TF = {
+  '1m': ['1m', '5d'], '5m': ['5m', '5d'], '30m': ['30m', '1mo'],
   '15m': ['15m', '10d'], '1h': ['60m', '60d'], '4h': ['60m', '6mo', 4],
   '1d': ['1d', '2y'], '1w': ['1wk', '10y'], '1M': ['1mo', 'max'], '1y': ['1mo', 'max', 'year']
 };
 async function yahooCandles(symbol, tf) {
   const [interval, range, group] = CANDLE_TF[tf];
-  const intraday = ['15m', '1h', '4h'].includes(tf);
+  const intraday = ['1m', '5m', '15m', '30m', '1h', '4h'].includes(tf);
   const j = await yahoo(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`, intraday ? 60 : 600);
   const res = j && j.chart && j.chart.result && j.chart.result[0];
   if (!res) throw new NotFound((j && j.chart && j.chart.error && j.chart.error.description) || 'Symbol nicht gefunden');
@@ -363,7 +364,7 @@ export async function onRequestGet({ request, env }) {
     if (action === 'candles') {
       const symbol = cleanSymbol(u.searchParams.get('symbol')); if (!symbol) return json({ ok: false, error: 'Kein Symbol' }, 400);
       const tf = CANDLE_TF[u.searchParams.get('tf')] ? u.searchParams.get('tf') : '1d';
-      return json(Object.assign({ ok: true }, await withSearch(u, symbol, s => candles(s, tf, env))), 200, ['15m', '1h', '4h'].includes(tf) ? 30 : 300);
+      return json(Object.assign({ ok: true }, await withSearch(u, symbol, s => candles(s, tf, env))), 200, ['1m', '5m'].includes(tf) ? 15 : ['15m', '30m', '1h', '4h'].includes(tf) ? 30 : 300);
     }
     if (action === 'search') {
       const q = String(u.searchParams.get('q') || '').trim().slice(0, 50); if (!q) return json({ ok: true, results: [] });
