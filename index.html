@@ -15607,6 +15607,30 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       etf: ['VOO', 'IWM', 'EEM', 'SMH', 'ARKK', 'XLE'],
       fx: ['GBPUSD=X', 'AUDUSD=X', 'USDCAD=X', 'EURGBP=X']
     };
+    // Breite Symbol-Auswahl für die eigentliche Markt-/Watchlist-Ansicht.
+    KSC_EXTRA.crypto = [...new Set(KSC_EXTRA.crypto.concat([
+      'TON-USD','SHIB-USD','BCH-USD','UNI-USD','XLM-USD','ETC-USD','HBAR-USD','NEAR-USD','APT-USD','ARB-USD','OP-USD','FIL-USD','ICP-USD','INJ-USD','SUI-USD','SEI-USD','PEPE-USD','AAVE-USD','MKR-USD','CRO-USD','ALGO-USD','VET-USD','ATOM-USD','RENDER-USD','GRT-USD','MANA-USD','SAND-USD','EOS-USD','XTZ-USD','THETA-USD','QNT-USD','FTM-USD','MATIC-USD','KAS-USD','RUNE-USD','JUP-USD','BONK-USD','FLOKI-USD','WIF-USD','PYTH-USD','ONDO-USD','STX-USD','IMX-USD','CRV-USD','LDO-USD','COMP-USD','ZEC-USD','DASH-USD','XMR-USD','ALGO-USD','FLOW-USD','GALA-USD','CHZ-USD','ENS-USD','SNX-USD','1INCH-USD','BAT-USD','ZIL-USD','MINA-USD','ROSE-USD','KAVA-USD','EGLD-USD','CAKE-USD','DYDX-USD','WLD-USD','FET-USD','TAO-USD','TIA-USD','JTO-USD','JASMY-USD','CFX-USD','ASTR-USD','IOTA-USD','NEO-USD','QTUM-USD','ZRX-USD','ANKR-USD','MASK-USD','YFI-USD','SUSHI-USD','GMT-USD','LRC-USD','ENJ-USD','OCEAN-USD','RLC-USD','SKL-USD','COTI-USD','DENT-USD','ICX-USD','ONT-USD','RVN-USD','WAVES-USD','XEC-USD','KSM-USD','GAS-USD','BAND-USD','API3-USD','STORJ-USD','AUDIO-USD','CELO-USD','AR-USD','ORDI-USD','PENDLE-USD','BLUR-USD','MANTA-USD','STRK-USD','ZK-USD','ENA-USD','ETHFI-USD','POL-USD'
+    ]))];
+    KSC_EXTRA.stocks = [...new Set(KSC_EXTRA.stocks.concat([
+      'INTC','QCOM','TXN','MU','AMAT','LRCX','KLAC','ADI','CSCO','IBM','ACN','INTU','NOW','PANW','SNPS','CDNS','ANET','DELL','HPQ','DE','CAT','GE','HON','UNH','JNJ','PFE','MRK','ABBV','AMGN','GILD','ISRG','TMO','ABT','CVX','XOM','COP','HD','LOW','MCD','SBUX','NKE','TGT','PG','KO','PEP','PM','MO','C','BAC','WFC','GS','MS','BLK','AXP','SCHW','BKNG','ABNB','UBER','DASH','SPOT','DIS','CMCSA','TMUS','T','VZ','SONY','TM','BABA','PDD','JD','BIDU','SHOP','SQ','PYPL','ADBE','MDB','DDOG','CRWD','ZS','NET','SNOW','ARM','RBLX','EA','TTWO','F','GM','RIVN','BHP','RIO','BP','SHEL','SAN.MC','AIR.PA','MC.PA','OR.PA','SIE.DE','ALV.DE','DTE.DE','BMW.DE','VOW3.DE','NOVO-B.CO','AZN.L','HSBA.L','ULVR.L','ROKU','CVS','WBA','COST','TTE.PA','ENEL.MI','IBE.MC','BAS.DE','BAYN.DE','ADS.DE','IFX.DE','ABBN.SW','GIVN.SW','SIKA.SW','LONN.SW','SGSN.SW','SCMN.SW','CFR.SW','GEBN.SW','SLHN.SW','BALN.SW',
+      'LLY','MRNA','REGN','VRTX','MDT','SYK','BSX','DHR','LIN','SHW','ECL','NEE','DUK','SO','CEG','PLD','AMT','EQIX','CCI','O','SPG','FIS','FI','ICE','CME','MCO','MSCI','ADP','PAYX','ROP','IT','APH','TEL','GLW','EMR','ETN','PH','TT','MMM','UPS','FDX','UNP','NSC','CSX','WM','RSG','CL','KMB','MDLZ','GIS','KHC','K','CPB','EL','ORLY','AZO','MAR','HLT','RCL','CCL','DAL','UAL','LUV','LMT','RTX','NOC','GD','BA','PLTR','APP','HOOD','SOFI','RKT','AFRM','PATH','U','GME','AMC','TGT','KR','DECK','LULU','ON','MRVL','TSCO','STX','WDC','SMCI','DECK','WMT','TROW','PGR','ALL','TRV','CB','AIG','MET','PRU','USB','PNC','TFC','COF','DFS','FISV','GPN','CP','CNI','CNQ','SU','ENPH','FSLR','SEDG','RUN','BE','PLUG','FCX','NEM','GOLD','AEM','WPM','VALE','PBR','TECK','NTR','CVE','EQNR','MELI','SE','GRAB','NU','BIDU','NTES','TCEHY','TSM','INFY','HDB','IBN','SAP','BNTX','BAYRY','RHHBY','SNY','GSK','NVO','SHEL','RIO','UL'
+    ]))];
+    KSC_EXTRA.etf = [...new Set(KSC_EXTRA.etf.concat([
+      'VOO','IVV','SCHD','VEA','VWO','DIA','XLK','XLF','XLE','XLV','XLI','XLP','XLY','XLU','XLB','XLC','VNQ','REET','VNQI','BND','AGG','BNDX','TIP','SHY','IEF','LQD','JNK','EMB','ARKK','ARKG','ARKW','SOXX','SMH','IBB','XBI','GDX','GDXJ','USO','UNG','DBC','PDBC','CWEB','EFA','IEFA','IEMG','ACWI','URTH','SPLG','RSP','VUG','VTV','VYM','DGRO','VIG','IWF','IWD','IWO','IWN','ITOT','SCHB','SCHF','SCHZ','SCHA','SCHM','SCHF','CSPX.SW','CHDVD.SW','CHSPI.SW','SWRD.L','EIMI.L','IWDA.AS','EMIM.AS','VUSA.AS','VUAA.AS','VWRL.AS','VHYL.AS','IUSN.DE','EUNL.DE','SXR8.DE','EXS1.DE','ZPRV.DE','ZPRX.DE','SMI.SW','CSSMI.SW',
+      'VGT','VO','VB','VBR','VOT','MGK','MGC','SCHG','SCHX','SPLV','SPYG','SPYV','RSP','QUAL','USMV','MTUM','VLUE','SIZE','ESGU','ESGD','ESGE','ACWX','IXUS','VEU','VXUS','VSS','EWJ','EWG','EWU','EWQ','EWC','EWA','EWT','INDA','MCHI','FXI','KWEB','TAN','ICLN','QCLN','LIT','COPX','URA','URNM','PICK','XME','ITA','PPA','JETS','IYT','IYR','REET','SCHH','REM','MUB','VTEB','VGIT','VGSH','VGLT','EDV','BIL','SGOV','ICSH','FLOT','PFF','VNQI','IGF','IFRA','WOOD','COWZ','FDVV','DGRW','SPHD','NOBL','SDY','JEPI','JEPQ','DIVO','QYLD','XYLD','RYLD','BITO','IBIT','FBTC','ETHA','ETHE'
+    ]))];
+    KSC_EXTRA.index = [...new Set((KSC_EXTRA.index || []).concat([
+      '^RUT','^VIX','^STOXX','^FCHI','^IBEX','^AEX','^HSI','^AXJO','^KS11','^BSESN','^NSEI','^GSPTSE','^BVSP','^MXX','^TWII','^JKSE','^KLSE','^TA125.TA','^NZ50','^MERV','^OMX','^SSMI'
+    ]))];
+    KSC_EXTRA.commodity = [...new Set((KSC_EXTRA.commodity || []).concat([
+      'PA=F','ZC=F','ZW=F','ZS=F','KC=F','SB=F','CT=F','CC=F','OJ=F','LBS=F','LE=F','HE=F','HO=F','RB=F','ALI=F','DX-Y.NYB'
+    ]))];
+    KSC_EXTRA.fx = [...new Set(KSC_EXTRA.fx.concat([
+      'USDJPY=X','NZDUSD=X','USDSEK=X','USDNOK=X','USDZAR=X','USDTRY=X','USDMXN=X','USDHKD=X','USDSGD=X','USDCNH=X',
+      'EURJPY=X','GBPJPY=X','AUDJPY=X','CHFJPY=X','EURCAD=X','EURAUD=X','AUDNZD=X','CADJPY=X','NZDJPY=X','EURGBP=X','EURCHF=X','GBPCAD=X','GBPAUD=X','AUDCAD=X','CADCHF=X'
+    ]))];
+    // Dieselben Werte auch in der Live-Marktansicht direkt auswählbar machen.
+    TR_CATS.forEach(cat => { cat[2] = [...new Set(cat[2].concat(KSC_EXTRA[cat[0]] || []))]; });
     const KSC_NAMES = { 'AVAX-USD': 'Avalanche', 'DOT-USD': 'Polkadot', 'LINK-USD': 'Chainlink', 'LTC-USD': 'Litecoin', 'TRX-USD': 'Tron', GOOGL: 'Alphabet (Google)', AMD: 'AMD', NFLX: 'Netflix', AVGO: 'Broadcom', PLTR: 'Palantir', JPM: 'JPMorgan', V: 'Visa', KO: 'Coca-Cola', PEP: 'PepsiCo', DIS: 'Disney', ORCL: 'Oracle', ADBE: 'Adobe', COIN: 'Coinbase', A: 'Agilent Technologies', 'ABBN.SW': 'ABB', 'ZURN.SW': 'Zurich Insurance', 'LOGN.SW': 'Logitech', 'ASML.AS': 'ASML', 'MC.PA': 'LVMH', VOO: 'Vanguard S&P 500', IWM: 'Russell 2000 ETF', EEM: 'Schwellenländer ETF', SMH: 'Halbleiter ETF', ARKK: 'ARK Innovation', XLE: 'Energie ETF', 'GBPUSD=X': 'GBP/USD', 'AUDUSD=X': 'AUD/USD', 'USDCAD=X': 'USD/CAD', 'EURGBP=X': 'EUR/GBP' };
     let kscPage = 1;
     let kscRes = {}, kscRun = 0, kscDone = 0, kscTotal = 0, kscErr = 0, kscAt = null, kscTimer = null;
@@ -15618,7 +15642,10 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (!TR_TF.some(x => x[0] === S.tf)) S.tf = '1h';
       if (!KSC_CLS.some(x => x[0] === S.cls)) S.cls = 'all';
       if (!KSC_SORT.some(x => x[0] === S.sort)) S.sort = 'chance';
-      if (!['all', 'up', 'KAUFEN', 'HALTEN', 'VERKAUFEN'].includes(S.act)) S.act = 'up';
+      // Einmalige Umstellung: standardmässig alle kurzfristigen Signale zeigen,
+      // damit nicht nur bereits gestiegene Werte sichtbar sind.
+      if (!S._allSignalsDefaultV1) { if (!S.act || S.act === 'up') S.act = 'all'; S._allSignalsDefaultV1 = 1; }
+      if (!['all', 'up', 'KAUFEN', 'HALTEN', 'VERKAUFEN'].includes(S.act)) S.act = 'all';
       return S;
     }
     function kscClassOf(sym) {
@@ -17139,7 +17166,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
 
     // ---------- 2. Investment-Finder ----------
     const IV_TF = [['1m', '1 Min'], ['5m', '5 Min'], ['15m', '15 Min'], ['30m', '30 Min'], ['1h', '1 h'], ['4h', '4 h'], ['1d', '24 h']];
-    const IV_CLS = [['stocks', '📈 Aktien'], ['etf', '🧺 ETFs'], ['crypto', '🪙 Krypto'], ['commodity', '🛢️ Rohstoffe'], ['fx', '💱 Devisen'], ['all', 'Alle']];
+    const IV_CLS = [['stocks', '📈 Aktien'], ['etf', '🧺 ETFs'], ['crypto', '🪙 Krypto'], ['commodity', '🛢️ Rohstoffe'], ['index', '📊 Indizes'], ['fx', '💱 Devisen'], ['all', 'Alle']];
     const IV_YEARS = [[2, '1–2 Jahre'], [5, '5 Jahre'], [10, '10 Jahre +']];
     const IV_CCY = ['CHF', 'USD', 'EUR', 'GBP'];
     let ivRes = null, ivRun = 0, ivBusy = '', ivTimer = null, ivPrices = {};
@@ -17162,8 +17189,8 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     const ivTtl = tf => tf === '1m' ? 20000 : ['5m', '15m'].includes(tf) ? 45000 : ['30m', '1h'].includes(tf) ? 60000 : 300000;
     function ivSymbols(cls) {
       const of = c => [...new Set(((TR_CATS.find(x => x[0] === c) || [0, 0, []])[2]).concat(KSC_EXTRA[c] || []))];
-      const list = cls === 'all' ? ['stocks', 'etf', 'crypto', 'commodity', 'fx'].flatMap(of) : of(cls);
-      const own = kscWatchSyms().filter(s => kscClassOf(s) !== 'index' && (cls === 'all' || kscClassOf(s) === cls));
+      const list = cls === 'all' ? ['stocks', 'etf', 'crypto', 'commodity', 'index', 'fx'].flatMap(of) : of(cls);
+      const own = kscWatchSyms().filter(s => cls === 'all' || kscClassOf(s) === cls);
       return [...new Set(list.concat(own))];
     }
     async function ivPool(items, fn) {
@@ -17181,7 +17208,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           ${ivRow(IV_CLS.map(([k, l]) => ivChip(F.cls === k, `ivSet('cls','${k}')`, l)).join(''))}
           <button onclick="ivSearch()" class="w-full py-3 rounded-xl text-sm font-bold bg-blue-600 text-white">🔍 Beste finden</button>
           <div id="iv-res" class="space-y-2">${ivResHTML()}</div>
-          <p class="text-[10px] text-slate-500">${short ? 'Einstieg = Ausbruch über den Widerstand (Long) bzw. unter die Unterstützung (Short). Wann der Kurs dort ankommt, kann niemand voraussagen – du bekommst die Marke und die Live-Meldung. Kurse können je nach Börse verzögert sein. Short (z. B. als CFD) kann sehr schnell viel verlieren.' : 'Rangliste aus den Kursen der Vergangenheit. Sie garantiert keine Gewinne.'} Keine Finanzberatung.</p>
+          <p class="text-[10px] text-slate-500">${short ? 'Der Finder zeigt die besten verfügbaren Kandidaten nach Trend, Analyse-Signalen und Abstand zur Ausbruchsmarke – auch wenn der Ausbruch noch nicht unmittelbar bevorsteht. Long: über den Widerstand; Short: unter die Unterstützung. Kurse können je nach Börse verzögert sein. Short (z. B. als CFD) kann sehr schnell viel verlieren.' : 'Rangliste aus den Kursen der Vergangenheit. Sie garantiert keine Gewinne.'} Keine Finanzberatung.</p>
         </div>
         <div class="${BOX}">${panelHead('star', 'Meine Live-Watchlist')}<div id="iv-plan" class="space-y-2">${ivPlanHTML()}</div></div>`;
     }
@@ -17223,12 +17250,14 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         try {
           if (F.type === 'short') {
             const c = await trCandles(sym, F.tf, ivTtl(F.tf));
-            if (c.length >= 40) (F.side === 'all' ? ['long', 'short'] : [F.side]).forEach(side => {
+            // Auch Werte mit gültigen Kursdaten anzeigen, wenn sie noch nicht direkt
+            // am Ausbruch stehen. So bleiben Aktien, ETFs, Indizes, Rohstoffe und FX
+            // nicht leer, nur weil gerade kein perfektes Breakout-Setup vorliegt.
+            if (c.length >= 24) (F.side === 'all' ? ['long', 'short'] : [F.side]).forEach(side => {
               const S = ivSetup(c, side), open = trSession(sym).open;
-              if (S.dist > 1 || S.dist < -0.9) return;   // nur: kurz davor oder gerade durchgebrochen
+              if (!Number.isFinite(S.dist) || !Number.isFinite(S.entry) || !Number.isFinite(S.stop)) return;
               if ((c[c.length - 1].close - S.stop) * (side === 'long' ? 1 : -1) <= 0) return;
               const five = ivFive(c, F.tf, undefined, side);
-              if (five.ok < 2) return;
               out.push(Object.assign({ sym, type: 'short', tf: F.tf, open, five, c }, S));
             });
           } else {
@@ -17240,7 +17269,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       });
       if (run !== ivRun) return;
       if (F.type === 'short') {
-        const rank = x => x.five.ok / Math.max(1, x.five.n) * 10 + (x.dist <= 0 ? 3 : 2) + (x.open ? 4 : 0) - Math.abs(x.dist);
+        const rank = x => x.five.ok / Math.max(1, x.five.n) * 5 + (x.dist <= 0 ? 2 : 1) + (x.open ? 1 : 0) - Math.min(Math.abs(x.dist), 12) * 0.35;
         out.sort((a, b) => rank(b) - rank(a)); out = out.slice(0, 8);
         ivBusy = 'Prüfe Nachrichten …'; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
         await Promise.all(out.slice(0, 5).map(async x => { try { x.five = ivFive(x.c, x.tf, await tr5NewsFor(x.sym), x.side); } catch (e) { } }));
@@ -17256,7 +17285,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     function ivResHTML() {
       if (ivBusy) return `<p class="text-xs text-slate-400">${ivBusy}</p>`;
       if (!ivRes) return '';
-      if (!ivRes.length) return '<p class="text-xs text-amber-300">Gerade steht nichts kurz vor einem passenden Ausbruch. Warte ein paar Kerzen oder wähle eine andere Zeit / Kategorie.</p>';
+      if (!ivRes.length) return '<p class="text-xs text-amber-300">Für diese Auswahl konnten gerade keine ausreichenden Kursdaten geladen werden. Wähle eine andere Zeit oder Kategorie und versuche es erneut.</p>';
       const plan = trState().plan;
       return ivRes.map((x, i) => {
         const added = plan.some(y => ivSame(x, y));
@@ -17385,94 +17414,34 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     Object.assign(SR_LOOK, { '1m': [5, 'letzte 5 Minuten'], '5m': [6, 'letzte 30 Minuten'], '30m': [4, 'letzte 2 Stunden'] });
 </script>
 \n<script>
-/* MyLife 16.6 – Dashboard-Schnelltools, eigene Fussball-Messwerte,
-   Scroll-Wiederherstellung und breiter Investment-Kandidatenfinder. */
+/* MyLife 16.7 – Fussball-Messwerte, Scroll-Wiederherstellung und erweiterte Investment-Märkte. */
 (function () {
   'use strict';
 
-  // ---------- Dashboard: alle Module direkt erreichbar + Tagesstatus ----------
-  function mlQuickStore() {
-    if (!currentUser.quickToolChecks || typeof currentUser.quickToolChecks !== 'object') currentUser.quickToolChecks = {};
-    if (!Array.isArray(currentUser.quickToolCustom)) currentUser.quickToolCustom = [];
-    const day = getTodayString();
-    if (!currentUser.quickToolChecks[day]) currentUser.quickToolChecks[day] = {};
-    return currentUser.quickToolChecks[day];
-  }
-  window.mlQuickToggle = function (key) {
-    const checks = mlQuickStore();
-    checks[key] = !checks[key];
-    saveUserData();
-    mlQuickRender();
-  };
-  window.mlQuickOpen = function (id) {
-    if (!currentUser) return;
-    if (WS_DEF[id]) { openWorkspace(id); return; }
-    if (!(currentUser.activeModules || []).includes(id)) {
-      currentUser.activeModules = currentUser.activeModules || [];
-      currentUser.activeModules.push(id);
-      saveUserData();
-      renderDashboard();
-      return;
+  // Das frühere Erledigt-/Offen-System wird vollständig entfernt.
+  // Bereits gespeicherte Statuslisten werden ebenfalls bereinigt.
+  try {
+    if (currentUser) {
+      const hadOldStatus = Object.prototype.hasOwnProperty.call(currentUser, 'quickToolChecks') || Object.prototype.hasOwnProperty.call(currentUser, 'quickToolCustom');
+      delete currentUser.quickToolChecks;
+      delete currentUser.quickToolCustom;
+      if (hadOldStatus) saveUserData();
     }
-    if (typeof scrollToCard === 'function') scrollToCard(id);
-  };
-  window.mlQuickAdd = function () {
-    const name = (prompt('Name des eigenen Schnelltools (z. B. Torschüsse, Lesen, Mobility):') || '').trim();
-    if (!name) return;
-    const moduleId = (prompt('Welches Modul soll beim Anklicken geöffnet werden? Optional: football, fitness, learning, stocks. Leer lassen = nur abhaken.') || '').trim();
-    currentUser.quickToolCustom = currentUser.quickToolCustom || [];
-    currentUser.quickToolCustom.push({ id: 'custom_' + uid(), name, moduleId: WS_DEF[moduleId] ? moduleId : '' });
-    saveUserData(); mlQuickRender();
-  };
-  window.mlQuickRemove = function (id) {
-    if (!confirm('Dieses eigene Schnelltool entfernen?')) return;
-    currentUser.quickToolCustom = (currentUser.quickToolCustom || []).filter(x => x.id !== id);
-    saveUserData(); mlQuickRender();
-  };
-  function mlQuickRender() {
-    const view = document.getElementById('view-dashboard');
-    const grid = document.getElementById('dashboard-grid');
-    if (!view || !grid || !currentUser) return;
-    let root = document.getElementById('mylife-quicktools');
-    if (!root) { root = document.createElement('section'); root.id = 'mylife-quicktools'; grid.parentNode.insertBefore(root, grid); }
-    const checks = mlQuickStore();
-    const mods = (MODULE_DEFINITIONS || []).filter(m => m && m.id);
-    const custom = currentUser.quickToolCustom || [];
-    const item = (id, name, icon, moduleId, customItem) => {
-      const done = !!checks[id];
-      const stateCls = done ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/40 bg-rose-500/10';
-      const stateTxt = done ? 'Erledigt' : 'Offen';
-      const safeName = esc(name || id);
-      const open = moduleId ? `mlQuickOpen('${String(moduleId).replace(/[^a-zA-Z0-9_-]/g, '')}')` : '';
-      return `<div class="rounded-xl border ${stateCls} p-2.5 min-w-0 flex items-center gap-2">
-        <button type="button" ${open ? `onclick="${open}"` : 'onclick="openSearch()"'} class="flex-1 min-w-0 text-left flex items-center gap-2">
-          <span class="text-base shrink-0">${icon || '•'}</span><span class="text-xs font-bold text-white truncate">${safeName}</span>
-        </button>
-        <button type="button" onclick="mlQuickToggle('${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}')" class="shrink-0 px-2 py-1.5 rounded-lg text-[10px] font-black ${done ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${done ? '✓' : '✕'} ${stateTxt}</button>
-        ${customItem ? `<button type="button" onclick="mlQuickRemove('${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}')" class="text-slate-500 px-1" aria-label="Entfernen">×</button>` : ''}
-      </div>`;
-    };
-    root.innerHTML = `<div class="rounded-3xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2 flex-wrap"><div><h2 class="text-base sm:text-lg font-black text-white">Deine Tools für heute</h2><p class="text-[11px] text-slate-400">Direkt öffnen und rechts abhaken: Grün = erledigt, Rot = noch offen.</p></div><button onclick="mlQuickAdd()" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">＋ Eigenes Tool</button></div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">${mods.map(m => item('mod_' + m.id, m.name, m.icon ? `<i data-lucide="${esc(m.icon)}" class="w-4 h-4 text-blue-300"></i>` : '•', m.id, false)).join('')}
-      ${custom.map(x => item(x.id, x.name, '＋', x.moduleId, true)).join('')}</div>
-      <div class="flex items-center justify-between text-[10px] text-slate-500"><span>${Object.values(checks).filter(Boolean).length} erledigt</span><span>${mods.length + custom.length} Schnelltools</span></div>
-    </div>`;
-    try { lucide.createIcons(); } catch (e) { }
-  }
-  const mlOldRenderDashboard = renderDashboard;
-  renderDashboard = function () { mlOldRenderDashboard(); mlQuickRender(); };
+  } catch (e) { }
 
-  // ---------- Beim Schliessen des Analysefensters Dashboard-Position behalten ----------
+  // ---------- Scrollposition beim Verlassen eines Tools wiederherstellen ----------
+  let mlSavedPageScroll = { x: 0, y: 0 };
+  const mlOldOpenWorkspace = openWorkspace;
+  openWorkspace = function (mod, tab) {
+    mlSavedPageScroll = { x: window.scrollX || 0, y: window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0 };
+    mlOldOpenWorkspace(mod, tab);
+  };
   const mlOldCloseWorkspace = closeWorkspace;
   closeWorkspace = function () {
-    const y = window.scrollY || document.documentElement.scrollTop || 0;
-    const x = window.scrollX || 0;
     mlOldCloseWorkspace();
-    requestAnimationFrame(() => {
-      window.scrollTo(x, y);
-      requestAnimationFrame(() => window.scrollTo(x, y));
-    });
+    const pos = mlSavedPageScroll;
+    const restore = () => { window.scrollTo(pos.x, pos.y); document.documentElement.scrollTop = pos.y; document.body.scrollTop = pos.y; };
+    requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); setTimeout(restore, 100); });
   };
 
   // ---------- Fussball: frei definierbare Messwerte mit Verlauf und Analyse ----------
@@ -17555,17 +17524,26 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     'SPY','QQQ','VTI','VT','VOO','IVV','SCHD','VEA','VWO','IWM','DIA','XLK','XLF','XLE','GLD','SLV',
     'IAU','TLT','HYG','EEM','IWDA.AS','VWRL.AS','CSSPX.SW','CHSPI.SW'
   ];
+  // Den zusätzlichen Finder mit derselben erweiterten Auswahl wie die Watchlist speisen.
+  ML_CRYPTO.push(...(typeof KSC_EXTRA !== 'undefined' ? KSC_EXTRA.crypto : []));
+  ML_STOCKS.push(...(typeof KSC_EXTRA !== 'undefined' ? KSC_EXTRA.stocks : []));
+  ML_ETFS.push(...(typeof KSC_EXTRA !== 'undefined' ? KSC_EXTRA.etf : []));
+  const ML_OTHER_MARKETS = [].concat(
+    typeof KSC_EXTRA !== 'undefined' ? (KSC_EXTRA.index || []) : [],
+    typeof KSC_EXTRA !== 'undefined' ? (KSC_EXTRA.commodity || []) : [],
+    typeof KSC_EXTRA !== 'undefined' ? (KSC_EXTRA.fx || []) : []
+  );
   const mlScanNames = {};
   function mlScanCard() {
     return `<div class="${BOX}">${panelHead('scan-search', 'Anlagefinder – viele Werte automatisch prüfen')}
       <p class="text-[11px] text-slate-400">Das vorhandene Kursanalyse-Modell prüft eine deutlich grössere Auswahl. Du erhältst getrennte Listen mit Kaufsignal, Abwarten und Negativsignal. Ein Kaufsignal ist keine Garantie und keine persönliche Anlageempfehlung.</p>
-      <div class="grid grid-cols-3 gap-2"><button onclick="mlRunOpportunityScan('crypto')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">60 Krypto prüfen</button><button onclick="mlRunOpportunityScan('markets')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Aktien & ETFs</button><button onclick="mlRunOpportunityScan('all')" class="py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">Alle Werte</button></div>
+      <div class="grid grid-cols-3 gap-2"><button onclick="mlRunOpportunityScan('crypto')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">100+ Krypto prüfen</button><button onclick="mlRunOpportunityScan('markets')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Aktien, ETFs & Märkte</button><button onclick="mlRunOpportunityScan('all')" class="py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">Alle Werte</button></div>
       <div id="ml-invest-scan-results" class="space-y-2"><p class="text-[11px] text-slate-500">Starte eine Prüfung. Die Resultate werden anhand aktueller verfügbarer Kursdaten berechnet.</p></div>
     </div>`;
   }
   window.mlRunOpportunityScan = async function (kind) {
     const el = document.getElementById('ml-invest-scan-results'); if (!el || window.__mlScanBusy) return;
-    const universe = kind === 'crypto' ? ML_CRYPTO : kind === 'markets' ? ML_STOCKS.concat(ML_ETFS) : ML_CRYPTO.concat(ML_STOCKS, ML_ETFS);
+    const universe = kind === 'crypto' ? ML_CRYPTO : kind === 'markets' ? ML_STOCKS.concat(ML_ETFS, ML_OTHER_MARKETS) : ML_CRYPTO.concat(ML_STOCKS, ML_ETFS, ML_OTHER_MARKETS);
     const symbols = [...new Set(universe)];
     window.__mlScanBusy = true;
     const results = [], errors = [];
@@ -17609,8 +17587,6 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     return html;
   };
 
-  // Ensure initial Dashboard render also receives the new section.
-  document.addEventListener('DOMContentLoaded', () => { try { if (currentUser) mlQuickRender(); } catch (e) { } });
 })();
 </script>
 
