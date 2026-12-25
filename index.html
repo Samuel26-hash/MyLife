@@ -32,11 +32,11 @@
   <meta name="apple-mobile-web-app-title" content="MyLife">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mylife-build" content="16.5">
+  <meta name="mylife-build" content="16.6">
   <script>
     // Update-Wächter: lädt automatisch die neue Version, falls noch eine alte im Speicher ist
     (function () {
-      var BUILD = '16.5';
+      var BUILD = '16.6';
       if (!/^https?:$/.test(location.protocol)) return;
       var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -17383,6 +17383,235 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     TR_TF.splice(TR_TF.findIndex(x => x[0] === '1h'), 0, ['30m', '30 Min']);
     Object.assign(TR_HZ, { '1m': [15, '15 Minuten', 0.8], '5m': [12, '1 Stunde', 0.8], '30m': [16, '8 Stunden', 0.75] });
     Object.assign(SR_LOOK, { '1m': [5, 'letzte 5 Minuten'], '5m': [6, 'letzte 30 Minuten'], '30m': [4, 'letzte 2 Stunden'] });
+</script>
+\n<script>
+/* MyLife 16.6 – Dashboard-Schnelltools, eigene Fussball-Messwerte,
+   Scroll-Wiederherstellung und breiter Investment-Kandidatenfinder. */
+(function () {
+  'use strict';
+
+  // ---------- Dashboard: alle Module direkt erreichbar + Tagesstatus ----------
+  function mlQuickStore() {
+    if (!currentUser.quickToolChecks || typeof currentUser.quickToolChecks !== 'object') currentUser.quickToolChecks = {};
+    if (!Array.isArray(currentUser.quickToolCustom)) currentUser.quickToolCustom = [];
+    const day = getTodayString();
+    if (!currentUser.quickToolChecks[day]) currentUser.quickToolChecks[day] = {};
+    return currentUser.quickToolChecks[day];
+  }
+  window.mlQuickToggle = function (key) {
+    const checks = mlQuickStore();
+    checks[key] = !checks[key];
+    saveUserData();
+    mlQuickRender();
+  };
+  window.mlQuickOpen = function (id) {
+    if (!currentUser) return;
+    if (WS_DEF[id]) { openWorkspace(id); return; }
+    if (!(currentUser.activeModules || []).includes(id)) {
+      currentUser.activeModules = currentUser.activeModules || [];
+      currentUser.activeModules.push(id);
+      saveUserData();
+      renderDashboard();
+      return;
+    }
+    if (typeof scrollToCard === 'function') scrollToCard(id);
+  };
+  window.mlQuickAdd = function () {
+    const name = (prompt('Name des eigenen Schnelltools (z. B. Torschüsse, Lesen, Mobility):') || '').trim();
+    if (!name) return;
+    const moduleId = (prompt('Welches Modul soll beim Anklicken geöffnet werden? Optional: football, fitness, learning, stocks. Leer lassen = nur abhaken.') || '').trim();
+    currentUser.quickToolCustom = currentUser.quickToolCustom || [];
+    currentUser.quickToolCustom.push({ id: 'custom_' + uid(), name, moduleId: WS_DEF[moduleId] ? moduleId : '' });
+    saveUserData(); mlQuickRender();
+  };
+  window.mlQuickRemove = function (id) {
+    if (!confirm('Dieses eigene Schnelltool entfernen?')) return;
+    currentUser.quickToolCustom = (currentUser.quickToolCustom || []).filter(x => x.id !== id);
+    saveUserData(); mlQuickRender();
+  };
+  function mlQuickRender() {
+    const view = document.getElementById('view-dashboard');
+    const grid = document.getElementById('dashboard-grid');
+    if (!view || !grid || !currentUser) return;
+    let root = document.getElementById('mylife-quicktools');
+    if (!root) { root = document.createElement('section'); root.id = 'mylife-quicktools'; grid.parentNode.insertBefore(root, grid); }
+    const checks = mlQuickStore();
+    const mods = (MODULE_DEFINITIONS || []).filter(m => m && m.id);
+    const custom = currentUser.quickToolCustom || [];
+    const item = (id, name, icon, moduleId, customItem) => {
+      const done = !!checks[id];
+      const stateCls = done ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/40 bg-rose-500/10';
+      const stateTxt = done ? 'Erledigt' : 'Offen';
+      const safeName = esc(name || id);
+      const open = moduleId ? `mlQuickOpen('${String(moduleId).replace(/[^a-zA-Z0-9_-]/g, '')}')` : '';
+      return `<div class="rounded-xl border ${stateCls} p-2.5 min-w-0 flex items-center gap-2">
+        <button type="button" ${open ? `onclick="${open}"` : 'onclick="openSearch()"'} class="flex-1 min-w-0 text-left flex items-center gap-2">
+          <span class="text-base shrink-0">${icon || '•'}</span><span class="text-xs font-bold text-white truncate">${safeName}</span>
+        </button>
+        <button type="button" onclick="mlQuickToggle('${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}')" class="shrink-0 px-2 py-1.5 rounded-lg text-[10px] font-black ${done ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${done ? '✓' : '✕'} ${stateTxt}</button>
+        ${customItem ? `<button type="button" onclick="mlQuickRemove('${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}')" class="text-slate-500 px-1" aria-label="Entfernen">×</button>` : ''}
+      </div>`;
+    };
+    root.innerHTML = `<div class="rounded-3xl border border-slate-800 bg-slate-900/70 p-3.5 sm:p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap"><div><h2 class="text-base sm:text-lg font-black text-white">Deine Tools für heute</h2><p class="text-[11px] text-slate-400">Direkt öffnen und rechts abhaken: Grün = erledigt, Rot = noch offen.</p></div><button onclick="mlQuickAdd()" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">＋ Eigenes Tool</button></div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">${mods.map(m => item('mod_' + m.id, m.name, m.icon ? `<i data-lucide="${esc(m.icon)}" class="w-4 h-4 text-blue-300"></i>` : '•', m.id, false)).join('')}
+      ${custom.map(x => item(x.id, x.name, '＋', x.moduleId, true)).join('')}</div>
+      <div class="flex items-center justify-between text-[10px] text-slate-500"><span>${Object.values(checks).filter(Boolean).length} erledigt</span><span>${mods.length + custom.length} Schnelltools</span></div>
+    </div>`;
+    try { lucide.createIcons(); } catch (e) { }
+  }
+  const mlOldRenderDashboard = renderDashboard;
+  renderDashboard = function () { mlOldRenderDashboard(); mlQuickRender(); };
+
+  // ---------- Beim Schliessen des Analysefensters Dashboard-Position behalten ----------
+  const mlOldCloseWorkspace = closeWorkspace;
+  closeWorkspace = function () {
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const x = window.scrollX || 0;
+    mlOldCloseWorkspace();
+    requestAnimationFrame(() => {
+      window.scrollTo(x, y);
+      requestAnimationFrame(() => window.scrollTo(x, y));
+    });
+  };
+
+  // ---------- Fussball: frei definierbare Messwerte mit Verlauf und Analyse ----------
+  if (!FOOTBALL_TABS.some(t => t[0] === 'metrics')) FOOTBALL_TABS.push(['metrics', 'Eigene Messwerte']);
+  function mlFootballMetricsData() {
+    if (!Array.isArray(currentUser.footballMetrics)) currentUser.footballMetrics = [];
+    return currentUser.footballMetrics;
+  }
+  window.mlSaveFootballMetric = function () {
+    const name = (document.getElementById('ml-fbm-name') || {}).value || '';
+    const valueRaw = (document.getElementById('ml-fbm-value') || {}).value || '';
+    const unit = (document.getElementById('ml-fbm-unit') || {}).value || '';
+    const date = (document.getElementById('ml-fbm-date') || {}).value || getTodayString();
+    const note = (document.getElementById('ml-fbm-note') || {}).value || '';
+    const value = Number(String(valueRaw).replace(',', '.'));
+    if (!name.trim() || valueRaw.trim() === '' || !Number.isFinite(value) || value < 0) return alert('Bitte Messwert, Zahl und gegebenenfalls Einheit korrekt eingeben.');
+    mlFootballMetricsData().push({ id: uid(), date, name: name.trim(), value, unit: unit.trim(), note: note.trim(), createdAt: Date.now() });
+    saveUserData(); renderWorkspace(true);
+  };
+  window.mlDeleteFootballMetric = function (id) {
+    if (!confirm('Diesen Messwert löschen?')) return;
+    currentUser.footballMetrics = mlFootballMetricsData().filter(x => x.id !== id);
+    saveUserData(); renderWorkspace(true);
+  };
+  function mlRenderFootballMetrics() {
+    const logs = mlFootballMetricsData().slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const sessions = currentUser.footballSessions || [];
+    let shots = 0, goals = 0, onTarget = 0;
+    sessions.forEach(s => Object.values(s.shooting || {}).forEach(t => ['right', 'left'].forEach(f => (t[f] || []).forEach(z => { shots++; if (isGoal(z)) goals++; if (isGoal(z) || z === 'saved') onTarget++; }))));
+    const names = [...new Set(logs.map(x => x.name))];
+    const groups = names.map(name => {
+      const a = logs.filter(x => x.name === name), last = a[a.length - 1], prev = a[a.length - 2];
+      const avg = a.reduce((n, x) => n + Number(x.value || 0), 0) / a.length;
+      const best = Math.max(...a.map(x => Number(x.value || 0)));
+      const change = prev ? Number(last.value) - Number(prev.value) : null;
+      return `<div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-white">${esc(name)}</p><p class="text-[10px] text-slate-500">${a.length} Einträge · ${esc(last.unit || '')}</p></div><span class="text-lg font-black text-blue-300">${fmtNum(last.value, 2)} ${esc(last.unit || '')}</span></div>
+        <div class="grid grid-cols-3 gap-2">${tile('Durchschnitt', fmtNum(avg, 2))}${tile('Bester Wert', fmtNum(best, 2))}${tile('Letzte Änderung', change === null ? '–' : (change > 0 ? '+' : '') + fmtNum(change, 2))}</div>
+        <div class="space-y-1">${a.slice(-8).reverse().map(x => `<div class="flex items-center justify-between gap-2 text-[11px] border-t border-slate-800 pt-1"><span class="text-slate-400">${fmtDate(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</span><span class="text-white font-semibold">${fmtNum(x.value, 2)} ${esc(x.unit || '')}</span><button onclick="mlDeleteFootballMetric('${x.id}')" class="text-slate-600">×</button></div>`).join('')}</div></div>`;
+    }).join('');
+    return `<div class="space-y-3">
+      <div class="${BOX}"><div><p class="text-sm font-black text-white">Automatisch erfasste Schüsse aus Einzeltrainings</p><p class="text-[10px] text-slate-500">Aus deinen Schuss-Eingaben berechnet.</p></div><div class="grid grid-cols-3 gap-2">${tile('Schüsse gesamt', shots)}${tile('Aufs Tor', onTarget)}${tile('Tore', goals, 'text-emerald-300')}</div></div>
+      <div class="${BOX}">${panelHead('plus-circle', 'Eigenen Messwert hinzufügen')}<p class="text-[11px] text-slate-400">Du kannst beliebige Werte erfassen, zum Beispiel Torschüsse, Flanken, Jonglierkontakte, Sprints oder Kopfballtreffer. Die App vergleicht deine Einträge nach Messwert.</p>
+        <div class="grid grid-cols-2 gap-2"><div><label class="${LBL}">Messwert</label><input id="ml-fbm-name" class="${IN}" placeholder="z. B. Torschüsse"></div><div><label class="${LBL}">Zahl</label><input id="ml-fbm-value" inputmode="decimal" class="${IN}" placeholder="z. B. 18"></div>
+        <div><label class="${LBL}">Einheit</label><input id="ml-fbm-unit" class="${IN}" placeholder="z. B. Schüsse"></div><div><label class="${LBL}">Datum</label><input id="ml-fbm-date" type="date" value="${getTodayString()}" class="${IN}"></div></div>
+        <input id="ml-fbm-note" class="${IN}" placeholder="Notiz (optional)"><button onclick="mlSaveFootballMetric()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold">Messwert speichern</button></div>
+      <div class="space-y-2"><h3 class="text-sm font-black text-white">Deine Messwert-Analysen</h3>${groups || '<p class="text-xs text-slate-500">Noch keine eigenen Messwerte. Füge oben deinen ersten Wert hinzu.</p>'}</div>
+    </div>`;
+  }
+  const mlOldRenderFootballWs = renderFootballWs;
+  renderFootballWs = function (tab) { return tab === 'metrics' ? mlRenderFootballMetrics() : mlOldRenderFootballWs(tab); };
+
+  // Beim Speichern eines Schusstrainings automatisch Anzahl, aufs Tor und Tore sichern.
+  const mlOldSaveFbSession = saveFbSession;
+  saveFbSession = function () {
+    mlOldSaveFbSession();
+    const session = (currentUser.footballSessions || []).find(x => x.id === fbResultId);
+    if (!session || !session.shooting) return;
+    const metrics = mlFootballMetricsData();
+    if (metrics.some(x => x.sourceSessionId === session.id)) return;
+    let total = 0, on = 0, scored = 0;
+    Object.values(session.shooting).forEach(t => ['right', 'left'].forEach(f => (t[f] || []).forEach(z => { total++; if (isGoal(z) || z === 'saved') on++; if (isGoal(z)) scored++; })));
+    metrics.push({ id: uid(), sourceSessionId: session.id, date: session.date, name: 'Torschüsse', value: total, unit: 'Schüsse', note: `${on} aufs Tor · ${scored} Tore`, createdAt: Date.now() });
+    saveUserData();
+  };
+
+  // ---------- Investment: deutlich breitere Kandidatenliste und Signal-Scanner ----------
+  const ML_CRYPTO = [
+    'BTC-USD','ETH-USD','BNB-USD','XRP-USD','SOL-USD','DOGE-USD','ADA-USD','TRX-USD','TON-USD','AVAX-USD',
+    'LINK-USD','DOT-USD','BCH-USD','LTC-USD','SHIB-USD','UNI-USD','XLM-USD','ETC-USD','HBAR-USD','NEAR-USD',
+    'APT-USD','ARB-USD','OP-USD','FIL-USD','ICP-USD','INJ-USD','SUI-USD','SEI-USD','PEPE-USD','AAVE-USD',
+    'MKR-USD','CRO-USD','ALGO-USD','VET-USD','ATOM-USD','RENDER-USD','GRT-USD','MANA-USD','SAND-USD','EOS-USD',
+    'XTZ-USD','THETA-USD','QNT-USD','FTM-USD','MATIC-USD','KAS-USD','RUNE-USD','JUP-USD','BONK-USD','FLOKI-USD',
+    'WIF-USD','PYTH-USD','ONDO-USD','STX-USD','IMX-USD','CRV-USD','LDO-USD','COMP-USD','ZEC-USD','DASH-USD'
+  ];
+  const ML_STOCKS = [
+    'AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AVGO','BRK-B','JPM','V','MA','WMT','COST','NFLX',
+    'AMD','ORCL','CRM','PLTR','COIN','MSTR','ASML','TSM','LLY','SAP.DE','NESN.SW','NOVN.SW','ROG.SW','UBSG.SW','SREN.SW'
+  ];
+  const ML_ETFS = [
+    'SPY','QQQ','VTI','VT','VOO','IVV','SCHD','VEA','VWO','IWM','DIA','XLK','XLF','XLE','GLD','SLV',
+    'IAU','TLT','HYG','EEM','IWDA.AS','VWRL.AS','CSSPX.SW','CHSPI.SW'
+  ];
+  const mlScanNames = {};
+  function mlScanCard() {
+    return `<div class="${BOX}">${panelHead('scan-search', 'Anlagefinder – viele Werte automatisch prüfen')}
+      <p class="text-[11px] text-slate-400">Das vorhandene Kursanalyse-Modell prüft eine deutlich grössere Auswahl. Du erhältst getrennte Listen mit Kaufsignal, Abwarten und Negativsignal. Ein Kaufsignal ist keine Garantie und keine persönliche Anlageempfehlung.</p>
+      <div class="grid grid-cols-3 gap-2"><button onclick="mlRunOpportunityScan('crypto')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">60 Krypto prüfen</button><button onclick="mlRunOpportunityScan('markets')" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Aktien & ETFs</button><button onclick="mlRunOpportunityScan('all')" class="py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">Alle Werte</button></div>
+      <div id="ml-invest-scan-results" class="space-y-2"><p class="text-[11px] text-slate-500">Starte eine Prüfung. Die Resultate werden anhand aktueller verfügbarer Kursdaten berechnet.</p></div>
+    </div>`;
+  }
+  window.mlRunOpportunityScan = async function (kind) {
+    const el = document.getElementById('ml-invest-scan-results'); if (!el || window.__mlScanBusy) return;
+    const universe = kind === 'crypto' ? ML_CRYPTO : kind === 'markets' ? ML_STOCKS.concat(ML_ETFS) : ML_CRYPTO.concat(ML_STOCKS, ML_ETFS);
+    const symbols = [...new Set(universe)];
+    window.__mlScanBusy = true;
+    const results = [], errors = [];
+    el.innerHTML = `<p class="text-xs text-blue-300 font-bold">Prüfe ${symbols.length} Werte …</p><div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="ml-scan-progress" class="h-full bg-blue-500" style="width:0%"></div></div><p id="ml-scan-count" class="text-[10px] text-slate-500">0 / ${symbols.length}</p>`;
+    const count = document.getElementById('ml-scan-count');
+    const bar = document.getElementById('ml-scan-progress');
+    try {
+      for (let i = 0; i < symbols.length; i += 5) {
+        const batch = symbols.slice(i, i + 5);
+        const done = await Promise.all(batch.map(async sym => {
+          try {
+            const r = await trAnalyzeTf(sym, '1d', null, 600000);
+            return { sym, act: r.d.act, label: r.d.label, pUp: Number(r.M.pUp), price: r.d.sr && r.d.sr.p, why: (r.d.notes || []).slice(0, 1).join(' ') };
+          } catch (e) { errors.push(sym); return null; }
+        }));
+        done.filter(Boolean).forEach(x => results.push(x));
+        const n = Math.min(i + batch.length, symbols.length);
+        if (count) count.textContent = `${n} / ${symbols.length} geprüft · ${results.length} Resultate`;
+        if (bar) bar.style.width = `${n / symbols.length * 100}%`;
+      }
+      results.sort((a, b) => (b.pUp || 0) - (a.pUp || 0));
+      const buys = results.filter(x => x.act === 'KAUFEN').sort((a, b) => (b.pUp || 0) - (a.pUp || 0));
+      const waits = results.filter(x => x.act === 'HALTEN').sort((a, b) => (b.pUp || 0) - (a.pUp || 0));
+      const avoid = results.filter(x => x.act === 'VERKAUFEN');
+      const row = (x, type) => `<div class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"><button onclick="trdSym('${x.sym}')" class="min-w-0 flex-1 text-left"><span class="block text-xs font-bold text-white truncate">${esc(trLabel(x.sym))} <span class="text-slate-500">${esc(x.sym)}</span></span><span class="block text-[10px] text-slate-400">${esc(x.label || '')}${Number.isFinite(x.pUp) ? ` · Modell-Aufwärtswahrscheinlichkeit ${fmtNum(x.pUp * 100, 0)} %` : ''}</span>${x.why ? `<span class="block text-[10px] text-slate-500">${esc(x.why)}</span>` : ''}</button><span class="text-[10px] font-black ${type === 'buy' ? 'text-emerald-300' : type === 'wait' ? 'text-amber-300' : 'text-rose-300'}">${type === 'buy' ? 'KAUFEN' : type === 'wait' ? 'WARTEN' : 'MEIDEN'}</span><button onclick="trWatchPick('${x.sym}')" class="px-2 py-1 rounded-lg bg-slate-800 text-[10px] text-blue-300">＋</button></div>`;
+      el.innerHTML = `<div class="grid grid-cols-3 gap-2">${tile('Geprüft', results.length)}${tile('Kaufsignale', buys.length, 'text-emerald-300')}${tile('Abwarten', waits.length, 'text-amber-300')}</div>
+        <div class="space-y-2"><div><p class="text-xs font-black text-emerald-300 mb-1">Kandidaten mit Kaufsignal (${buys.length})</p>${buys.length ? buys.slice(0, 15).map(x => row(x, 'buy')).join('') : '<p class="text-[11px] text-slate-500">Aktuell hat keiner der erfolgreich geprüften Werte ein klares Kaufsignal. Es werden keine Kaufempfehlungen erfunden.</p>'}</div>
+        <details class="rounded-xl border border-slate-800 p-2"><summary class="text-xs font-bold text-amber-300 cursor-pointer">Abwarten (${waits.length})</summary><div class="space-y-1 mt-2">${waits.slice(0, 20).map(x => row(x, 'wait')).join('')}</div></details>
+        <details class="rounded-xl border border-slate-800 p-2"><summary class="text-xs font-bold text-rose-300 cursor-pointer">Negativsignal (${avoid.length})</summary><div class="space-y-1 mt-2">${avoid.slice(0, 20).map(x => row(x, 'avoid')).join('')}</div></details></div>
+        <p class="text-[10px] text-slate-500">${errors.length} Werte konnten nicht geladen werden. Die Prüfung nutzt technische Kursdaten und das vorhandene Wahrscheinlichkeitsmodell, kein externes KI-Sprachmodell. Vor einem echten Kauf zusätzlich Fundamentaldaten, Gebühren, Liquidität und Risiko prüfen.</p>`;
+    } catch (e) {
+      el.innerHTML = `<p class="text-xs text-rose-300">Prüfung fehlgeschlagen: ${esc(e.message || e)}</p>`;
+    } finally { window.__mlScanBusy = false; }
+  };
+  const mlOldRenderTraderWs = renderTraderWs;
+  renderTraderWs = function () {
+    let html = mlOldRenderTraderWs();
+    const marker = `<div class="${BOX}">${panelHead('wallet', 'Capital.com-Konto')}`;
+    if (html.includes(marker)) html = html.replace(marker, mlScanCard() + marker);
+    else html += mlScanCard();
+    return html;
+  };
+
+  // Ensure initial Dashboard render also receives the new section.
+  document.addEventListener('DOMContentLoaded', () => { try { if (currentUser) mlQuickRender(); } catch (e) { } });
+})();
 </script>
 
 <script>
