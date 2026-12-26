@@ -15607,6 +15607,21 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       etf: ['VOO', 'IWM', 'EEM', 'SMH', 'ARKK', 'XLE'],
       fx: ['GBPUSD=X', 'AUDUSD=X', 'USDCAD=X', 'EURGBP=X']
     };
+    // Erweiterte Krypto-Auswahl für den Investment-Finder (zusätzlich zu den bisherigen Coins).
+    // Symbole ohne Kursdaten werden automatisch übersprungen.
+    KSC_EXTRA.crypto = [...new Set(KSC_EXTRA.crypto.concat([
+
+      'BTT-USD','KCS-USD','OKB-USD','LEO-USD','CSPR-USD','KLAY-USD','CORE-USD','RON-USD','AXS-USD','APE-USD',
+      'GNO-USD','KNC-USD','LPT-USD','UMA-USD','OXT-USD','BAL-USD','REN-USD','DODO-USD','BNT-USD','SXP-USD',
+      'IOST-USD','IOTX-USD','ZEN-USD','WAXP-USD','XNO-USD','SC-USD','DGB-USD','LSK-USD','TWT-USD','SSV-USD',
+      'FXS-USD','RPL-USD','CVX-USD','JST-USD','TRB-USD','ILV-USD','MAGIC-USD','ACH-USD','BICO-USD','CTSI-USD',
+      'CVC-USD','DUSK-USD','FLUX-USD','HFT-USD','HIGH-USD','ID-USD','IO-USD','LQTY-USD','MAV-USD','NMR-USD',
+      'PERP-USD','POLYX-USD','POWR-USD','REQ-USD','SPELL-USD','STG-USD','SUPER-USD','TRU-USD','VTHO-USD','XVS-USD',
+      'YGG-USD','ZETA-USD','AERO-USD','W-USD','ETHW-USD','BTTC-USD','PAXG-USD','TUSD-USD','USDD-USD','USTC-USD',
+      'ARKM-USD','ALT-USD','BEAM-USD','BLAST-USD','BRETT-USD','CATI-USD','EIGEN-USD','HMSTR-USD','MEW-USD','MORPHO-USD',
+      'SAFE-USD','SCR-USD','TURBO-USD','VIRTUAL-USD','ZRO-USD','AI16Z-USD','FARTCOIN-USD','GRASS-USD','HYPE-USD','MOVE-USD'
+
+    ]))];
     // Breite Symbol-Auswahl für die eigentliche Markt-/Watchlist-Ansicht.
     KSC_EXTRA.crypto = [...new Set(KSC_EXTRA.crypto.concat([
       'TON-USD','SHIB-USD','BCH-USD','UNI-USD','XLM-USD','ETC-USD','HBAR-USD','NEAR-USD','APT-USD','ARB-USD','OP-USD','FIL-USD','ICP-USD','INJ-USD','SUI-USD','SEI-USD','PEPE-USD','AAVE-USD','MKR-USD','CRO-USD','ALGO-USD','VET-USD','ATOM-USD','RENDER-USD','GRT-USD','MANA-USD','SAND-USD','EOS-USD','XTZ-USD','THETA-USD','QNT-USD','FTM-USD','MATIC-USD','KAS-USD','RUNE-USD','JUP-USD','BONK-USD','FLOKI-USD','WIF-USD','PYTH-USD','ONDO-USD','STX-USD','IMX-USD','CRV-USD','LDO-USD','COMP-USD','ZEC-USD','DASH-USD','XMR-USD','ALGO-USD','FLOW-USD','GALA-USD','CHZ-USD','ENS-USD','SNX-USD','1INCH-USD','BAT-USD','ZIL-USD','MINA-USD','ROSE-USD','KAVA-USD','EGLD-USD','CAKE-USD','DYDX-USD','WLD-USD','FET-USD','TAO-USD','TIA-USD','JTO-USD','JASMY-USD','CFX-USD','ASTR-USD','IOTA-USD','NEO-USD','QTUM-USD','ZRX-USD','ANKR-USD','MASK-USD','YFI-USD','SUSHI-USD','GMT-USD','LRC-USD','ENJ-USD','OCEAN-USD','RLC-USD','SKL-USD','COTI-USD','DENT-USD','ICX-USD','ONT-USD','RVN-USD','WAVES-USD','XEC-USD','KSM-USD','GAS-USD','BAND-USD','API3-USD','STORJ-USD','AUDIO-USD','CELO-USD','AR-USD','ORDI-USD','PENDLE-USD','BLUR-USD','MANTA-USD','STRK-USD','ZK-USD','ENA-USD','ETHFI-USD','POL-USD'
@@ -17169,7 +17184,7 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
     const IV_CLS = [['stocks', '📈 Aktien'], ['etf', '🧺 ETFs'], ['crypto', '🪙 Krypto'], ['commodity', '🛢️ Rohstoffe'], ['index', '📊 Indizes'], ['fx', '💱 Devisen'], ['all', 'Alle']];
     const IV_YEARS = [[2, '1–2 Jahre'], [5, '5 Jahre'], [10, '10 Jahre +']];
     const IV_CCY = ['CHF', 'USD', 'EUR', 'GBP'];
-    let ivRes = null, ivRun = 0, ivBusy = '', ivTimer = null, ivPrices = {};
+    let ivRes = null, ivRun = 0, ivBusy = '', ivTimer = null, ivPrices = {}, ivPage = 1;
 
     function ivState() {
       const T = trState(); const F = T.fin = T.fin || {};
@@ -17207,13 +17222,13 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
           : ivRow(IV_YEARS.map(([k, l]) => ivChip(F.years === k, `ivSet('years',${k})`, l)).join(''))}
           ${ivRow(IV_CLS.map(([k, l]) => ivChip(F.cls === k, `ivSet('cls','${k}')`, l)).join(''))}
           <button onclick="ivSearch()" class="w-full py-3 rounded-xl text-sm font-bold bg-blue-600 text-white">🔍 Beste finden</button>
-          <div id="iv-res" class="space-y-2">${ivResHTML()}</div>
+          <div id="iv-res" class="space-y-2 overflow-visible">${ivResHTML()}</div>
           <p class="text-[10px] text-slate-500">${short ? 'Der Finder zeigt die besten verfügbaren Kandidaten nach Trend, Analyse-Signalen und Abstand zur Ausbruchsmarke – auch wenn der Ausbruch noch nicht unmittelbar bevorsteht. Long: über den Widerstand; Short: unter die Unterstützung. Kurse können je nach Börse verzögert sein. Short (z. B. als CFD) kann sehr schnell viel verlieren.' : 'Rangliste aus den Kursen der Vergangenheit. Sie garantiert keine Gewinne.'} Keine Finanzberatung.</p>
         </div>
         <div class="${BOX}">${panelHead('star', 'Meine Live-Watchlist')}<div id="iv-plan" class="space-y-2">${ivPlanHTML()}</div></div>`;
     }
     function ivRedraw() { const el = document.getElementById('iv-box'); if (el) { el.innerHTML = ivHTML(); if (window.lucide) try { lucide.createIcons(); } catch (e) { } } }
-    function ivSet(k, v) { const F = ivState(); if (F[k] === v) return; F[k] = v; ivRun++; ivRes = null; ivBusy = ''; saveUserData(); ivRedraw(); }
+    function ivSet(k, v) { const F = ivState(); if (F[k] === v) return; F[k] = v; ivRun++; ivRes = null; ivBusy = ''; ivPage = 1; saveUserData(); ivRedraw(); }
 
     // --- 5 Analysen ---
     function ivFive(c, tf, news, side) {
@@ -17230,18 +17245,20 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       return { side, level, entry, stop, target, atr, p, dist };
     }
     function ivStatus(x, p, open) {
-      if (x.type === 'long') return ['🌱 Langfristig – Einstieg jederzeit (am besten in Raten)', 'text-emerald-300', 'ok'];
-      const dir = x.side === 'long' ? 1 : -1, word = x.side === 'long' ? 'Kaufen' : 'Short eröffnen', over = x.side === 'long' ? 'über' : 'unter';
-      if ((p - x.target) * dir >= 0) return ['🎯 Ziel erreicht – Gewinn sichern', 'text-violet-300', 'done'];
-      if ((p - x.stop) * dir <= 0) return ['⛔ Stop-Marke erreicht – Idee ungültig', 'text-rose-300', 'dead'];
-      if (open === false) return [`⏸️ Börse zu – nach Öffnung: ${word}, sobald Kurs ${over} ${trF(x.entry)}`, 'text-slate-300', 'wait'];
-      if ((p - x.entry) * dir < 0) return [`⏳ Warten: ${word}, sobald Kurs ${over} ${trF(x.entry)} (noch ${fmtNum(Math.abs(x.entry / p - 1) * 100, 2)} %)`, 'text-amber-300', 'wait'];
-      if ((p - x.entry) * dir <= x.atr * 0.8) return [`🟢 JETZT: ${word}`, 'text-emerald-300', 'now'];
-      return ['🟠 Schon zu weit gelaufen – nicht hinterherspringen', 'text-orange-300', 'late'];
+      if (x.type === 'long') return ['🌱 Einstieg grundsätzlich möglich – langfristig am besten in mehreren Tranchen', 'text-emerald-300', 'now'];
+      const dir = x.side === 'long' ? 1 : -1;
+      const word = x.side === 'long' ? 'Long-Einstieg' : 'Short-Einstieg';
+      if ((p - x.target) * dir >= 0) return ['🎯 Kursziel erreicht – neues Setup abwarten oder Gewinn sichern', 'text-violet-300', 'done'];
+      if ((p - x.stop) * dir <= 0) return ['⛔ Setup ungültig: Stop-Marke verletzt', 'text-rose-300', 'dead'];
+      const distance = (p - x.entry) * dir;
+      if (open === false) return [`⏸️ ${word} analysiert – Markt geschlossen; Ausführung erst bei Öffnung`, 'text-slate-300', 'closed'];
+      if (distance < 0) return [`🟢 Einstieg möglich: ${word} bereits vor dem Ausbruch – gestaffelt/mit Limit statt auf einen perfekten Moment zu warten`, 'text-emerald-300', 'now'];
+      if (distance <= x.atr * 0.8) return [`🟢 JETZT: ${word} – Kurs liegt nahe am berechneten Setup`, 'text-emerald-300', 'now'];
+      return ['🟠 Einstieg noch möglich, aber Kurs ist bereits deutlich gelaufen – Risiko eines späten Einstiegs beachten', 'text-orange-300', 'late'];
     }
 
     async function ivSearch() {
-      const F = Object.assign({}, ivState()), run = ++ivRun, syms = ivSymbols(F.cls);
+      const F = Object.assign({}, ivState()), run = ++ivRun, syms = ivSymbols(F.cls); ivPage = 1;
       let done = 0, out = [];
       const prog = () => { ivBusy = `Prüfe … ${done}/${syms.length}`; const el = document.getElementById('iv-res'); if (el && run === ivRun) el.innerHTML = ivResHTML(); };
       ivRes = null; prog();
@@ -17270,11 +17287,11 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (run !== ivRun) return;
       if (F.type === 'short') {
         const rank = x => x.five.ok / Math.max(1, x.five.n) * 5 + (x.dist <= 0 ? 2 : 1) + (x.open ? 1 : 0) - Math.min(Math.abs(x.dist), 12) * 0.35;
-        out.sort((a, b) => rank(b) - rank(a)); out = out.slice(0, 8);
-        ivBusy = 'Prüfe Nachrichten …'; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
-        await Promise.all(out.slice(0, 5).map(async x => { try { x.five = ivFive(x.c, x.tf, await tr5NewsFor(x.sym), x.side); } catch (e) { } }));
         out.sort((a, b) => rank(b) - rank(a));
-      } else { out.sort((a, b) => b.s.score - a.s.score); out = out.slice(0, 12); }
+        ivBusy = 'Prüfe Nachrichten …'; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
+        await Promise.all(out.slice(0, 20).map(async x => { try { x.five = ivFive(x.c, x.tf, await tr5NewsFor(x.sym), x.side); } catch (e) { } }));
+        out.sort((a, b) => rank(b) - rank(a));
+      } else { out.sort((a, b) => b.s.score - a.s.score); }
       if (run !== ivRun) return;
       out.forEach(x => delete x.c);
       ivBusy = ''; ivRes = out; const el = document.getElementById('iv-res'); if (el) el.innerHTML = ivResHTML();
@@ -17287,7 +17304,11 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
       if (!ivRes) return '';
       if (!ivRes.length) return '<p class="text-xs text-amber-300">Für diese Auswahl konnten gerade keine ausreichenden Kursdaten geladen werden. Wähle eine andere Zeit oder Kategorie und versuche es erneut.</p>';
       const plan = trState().plan;
-      return ivRes.map((x, i) => {
+      const pageSize = 10, pages = Math.max(1, Math.ceil(ivRes.length / pageSize));
+      ivPage = Math.min(Math.max(1, ivPage), pages);
+      const start = (ivPage - 1) * pageSize, visible = ivRes.slice(start, start + pageSize);
+      const rows = visible.map((x, offset) => {
+        const i = start + offset;
         const added = plan.some(y => ivSame(x, y));
         let info;
         if (x.type === 'short') {
@@ -17298,13 +17319,28 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
         } else {
           const V = ltVerdict(x.sym, x.s);
           info = `<p class="text-[11px] font-bold ${V[1]}">${V[0]}</p>
-            <p class="text-[10px] text-slate-400">Ø ${srP(x.s.cagr)} pro Jahr · ${x.s.p12 == null ? '' : fmtNum(x.s.p12 * 100, 0) + ' % positive Jahre · '}grösster Absturz ${srP(x.s.mdd)}</p>`;
+            <p class="text-[10px] text-slate-400">Ø ${srP(x.s.cagr)} pro Jahr · ${x.s.p12 == null ? '' : fmtNum(x.s.p12 * 100, 0) + ' % positive Jahre · '}grösster Absturz ${srP(x.s.mdd)}</p>
+            <p class="text-[10px] text-emerald-300">Langfristiger Einstieg grundsätzlich möglich – Risiko durch Tranchen verteilen.</p>`;
         }
         return `<div class="p-2.5 rounded-xl border ${i === 0 ? 'border-amber-500/60 bg-amber-500/10' : 'border-slate-800 bg-slate-950/70'} flex items-center gap-2">
           <div class="min-w-0 flex-1"><p class="text-[13px] font-bold text-white truncate">${i === 0 ? '🏆 ' : (i + 1) + '. '}${esc(ivName(x.sym))}</p>${info}</div>
           <button onclick="ivAdd(${i})" ${added ? 'disabled' : ''} class="shrink-0 px-2.5 py-2 rounded-xl text-[11px] font-bold ${added ? 'bg-slate-800 text-slate-400' : 'bg-emerald-600 text-white'}">${added ? '✓ drin' : '+ Hinzufügen'}</button></div>`;
       }).join('');
+      const pager = pages > 1 ? `<div class="flex items-center justify-between gap-2 pt-2">
+        <button onclick="ivGoPage(${ivPage - 1})" ${ivPage <= 1 ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-bold ${ivPage <= 1 ? 'opacity-40' : 'text-white'}">← Zurück</button>
+        <span class="text-[10px] text-slate-400">Seite ${ivPage}/${pages}</span>
+        <button onclick="ivGoPage(${ivPage + 1})" ${ivPage >= pages ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-bold ${ivPage >= pages ? 'opacity-40' : 'text-white'}">Weiter →</button>
+      </div>` : '';
+      return `<p class="text-[10px] text-slate-500">${ivRes.length} auswertbare Ergebnisse · sortiert nach Analysequalität · ${start + 1}–${Math.min(start + pageSize, ivRes.length)} angezeigt</p><div class="space-y-2">${rows}${pager}</div>`;
     }
+    function ivGoPage(page) {
+      if (!ivRes || !ivRes.length) return;
+      const pages = Math.max(1, Math.ceil(ivRes.length / 10));
+      ivPage = Math.max(1, Math.min(pages, Number(page) || 1));
+      const el = document.getElementById('iv-res');
+      if (el) el.innerHTML = ivResHTML();
+    }
+    window.ivGoPage = ivGoPage;
     function ivAdd(i) {
       const x = ivRes && ivRes[i], T = trState(); if (!x || T.plan.some(y => ivSame(x, y))) return;
       const p = { id: uid(), sym: x.sym, type: x.type, side: x.side, added: Date.now(), last: x.p };
