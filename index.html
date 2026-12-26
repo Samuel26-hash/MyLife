@@ -17590,6 +17590,188 @@ html.light, html.light body { background: #eef2f7; color: #0f172a; }
 })();
 </script>
 
+
+<script>
+/* MyLife 16.8 – paginierte Investment-Rangliste für kurz- und langfristige Setups. */
+(function () {
+  'use strict';
+
+  let mlRankMode = 'short';
+  let mlRankPage = 1;
+  let mlRankResults = { short: [], long: [] };
+  let mlRankBusy = false;
+  let mlRankError = '';
+
+  const ML_RANK_PAGE_SIZE = 10;
+  const ML_RANK_CAPITAL = 1000;
+
+  function mlRankSymbols() {
+    const all = []
+      .concat(ML_CRYPTO || [], ML_STOCKS || [], ML_ETFS || [], ML_OTHER_MARKETS || []);
+    return [...new Set(all.filter(Boolean))];
+  }
+
+  function mlRankCard() {
+    return `<div class="${BOX}" id="ml-invest-ranking">
+      ${panelHead('trophy', 'Investment-Ranking – alle Chancen im Vergleich')}
+      <p class="text-[11px] text-slate-400">Vergleicht möglichst viele verfügbare Aktien, ETFs, Kryptowährungen, Indizes, Rohstoffe und Devisen. Die Rangfolge wird aus den vorhandenen Kursdaten und dem Prognosemodell berechnet. Keine Gewinn-Garantie.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="mlRankSetMode('short')" class="py-2.5 rounded-xl text-xs font-bold ${mlRankMode === 'short' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">Kurzfristig · ca. 5 Tage</button>
+        <button onclick="mlRankSetMode('long')" class="py-2.5 rounded-xl text-xs font-bold ${mlRankMode === 'long' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">Langfristig · ca. 1 Jahr</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-[10px] text-slate-500">Sortierung: stärkstes risikobasiertes Richtungssignal zuerst · Beispielkapital: 1'000 CHF</p>
+        <button onclick="mlRankRun()" class="px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold" ${mlRankBusy ? 'disabled' : ''}>${mlRankBusy ? 'Prüfung läuft …' : 'Alle Investments neu prüfen'}</button>
+      </div>
+      <div id="ml-rank-status" class="text-[11px] text-slate-400">${mlRankBusy ? 'Kursdaten werden geprüft …' : (mlRankResults[mlRankMode].length ? `${mlRankResults[mlRankMode].length} Werte ausgewertet.` : 'Starte die Prüfung, um die Rangliste mit aktuellen verfügbaren Kursdaten zu füllen.')}</div>
+      <div id="ml-rank-results">${mlRankResults[mlRankMode].length ? mlRankRenderResults() : ''}</div>
+    </div>`;
+  }
+
+  function mlRankSetMode(mode) {
+    mlRankMode = mode === 'long' ? 'long' : 'short';
+    mlRankPage = 1;
+    const box = document.getElementById('ml-invest-ranking');
+    if (box) {
+      const parent = box.parentElement;
+      const temp = document.createElement('div');
+      temp.innerHTML = mlRankCard();
+      box.replaceWith(temp.firstElementChild);
+    }
+  }
+  window.mlRankSetMode = mlRankSetMode;
+
+  function mlRankRenderResults() {
+    const list = mlRankResults[mlRankMode] || [];
+    if (!list.length) return '';
+    const pages = Math.max(1, Math.ceil(list.length / ML_RANK_PAGE_SIZE));
+    mlRankPage = Math.min(Math.max(1, mlRankPage), pages);
+    const start = (mlRankPage - 1) * ML_RANK_PAGE_SIZE;
+    const slice = list.slice(start, start + ML_RANK_PAGE_SIZE);
+
+    const rows = slice.map((x, offset) => {
+      const rank = start + offset + 1;
+      const isLong = x.side === 'LONG';
+      const direction = isLong ? 'LONG' : 'SHORT';
+      const dirClass = isLong ? 'text-emerald-300' : 'text-rose-300';
+      const dirLabel = isLong ? 'LONG · Kursanstieg erwartet' : 'SHORT · Kursrückgang erwartet';
+      const endClass = x.endValue >= ML_RANK_CAPITAL ? 'text-emerald-300' : 'text-rose-300';
+      const probability = Math.round(x.confidence * 100);
+      const expected = (x.returnPct * 100);
+      const endValue = Number.isFinite(x.endValue) ? fmtNum(x.endValue, 2) : '–';
+      const price = Number.isFinite(x.price) ? trF(x.price) : '–';
+      const label = trLabel(x.sym);
+      const badge = rank === 1 ? 'border-amber-500/60 bg-amber-500/10' : 'border-slate-800 bg-slate-950/70';
+      return `<div class="rounded-xl border ${badge} p-3 space-y-2">
+        <div class="flex items-start gap-2">
+          <div class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-black ${rank === 1 ? 'text-amber-300' : 'text-slate-300'}">#${rank}</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-black text-white">${esc(label)} <span class="text-[10px] text-slate-500">${esc(x.sym)}</span></p>
+            <p class="text-[10px] font-bold ${dirClass}">${dirLabel}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] text-slate-500">Modell-Konfidenz</p>
+            <p class="text-sm font-black text-white">${probability}%</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-lg bg-slate-900 p-2"><p class="text-[9px] text-slate-500">Aktueller Kurs</p><p class="text-xs font-bold text-white">${price}</p></div>
+          <div class="rounded-lg bg-slate-900 p-2"><p class="text-[9px] text-slate-500">Modellrendite</p><p class="text-xs font-bold ${expected >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${expected >= 0 ? '+' : ''}${fmtNum(expected, 2)}%</p></div>
+          <div class="rounded-lg bg-slate-900 p-2"><p class="text-[9px] text-slate-500">Endwert aus 1'000 CHF</p><p class="text-xs font-black ${endClass}">${endValue} CHF</p></div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[10px] text-slate-500">${mlRankMode === 'short' ? 'Prognose: ca. 5 Tage' : 'Prognose: ca. 1 Jahr'} · ${x.action}</p>
+          <button onclick="trdSym('${x.sym}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[10px] font-bold text-blue-300">Chart öffnen</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    const pagesHtml = `<div class="flex items-center justify-between gap-2 pt-2">
+      <button onclick="mlRankPageChange(-1)" ${mlRankPage <= 1 ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-bold ${mlRankPage <= 1 ? 'opacity-40' : 'text-white'}">← Zurück</button>
+      <div class="flex flex-wrap justify-center gap-1">${Array.from({length: pages}, (_, i) => i + 1).map(n => `<button onclick="mlRankGoPage(${n})" class="min-w-8 px-2.5 py-2 rounded-lg text-xs font-bold ${n === mlRankPage ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">${n}</button>`).join('')}</div>
+      <button onclick="mlRankPageChange(1)" ${mlRankPage >= pages ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-bold ${mlRankPage >= pages ? 'opacity-40' : 'text-white'}">Weiter →</button>
+    </div><p class="text-center text-[10px] text-slate-500">Seite ${mlRankPage} von ${pages} · Ränge ${start + 1}–${Math.min(start + ML_RANK_PAGE_SIZE, list.length)} von ${list.length}</p>`;
+
+    return `<div class="space-y-2">${rows}${pagesHtml}</div>`;
+  }
+
+  window.mlRankGoPage = function (page) {
+    mlRankPage = Math.max(1, Number(page) || 1);
+    const el = document.getElementById('ml-rank-results');
+    if (el) el.innerHTML = mlRankRenderResults();
+  };
+  window.mlRankPageChange = function (delta) {
+    window.mlRankGoPage(mlRankPage + Number(delta || 0));
+  };
+
+  window.mlRankRun = async function () {
+    if (mlRankBusy) return;
+    const mode = mlRankMode;
+    const symbols = mlRankSymbols();
+    const status = document.getElementById('ml-rank-status');
+    const resultsEl = document.getElementById('ml-rank-results');
+    if (!symbols.length) {
+      if (status) status.textContent = 'Keine Investment-Symbole gefunden.';
+      return;
+    }
+    mlRankBusy = true;
+    mlRankPage = 1;
+    if (status) status.textContent = `Prüfe ${symbols.length} Investments mit verfügbaren Kursdaten …`;
+    if (resultsEl) resultsEl.innerHTML = `<div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-blue-500 animate-pulse" style="width:35%"></div></div><p class="text-[10px] text-slate-500">Die Rangliste wird aufgebaut. Nicht jeder Markt liefert jederzeit Daten.</p>`;
+
+    const tf = mode === 'short' ? '4h' : '1M';
+    const results = [];
+    let completed = 0;
+    let failed = 0;
+    try {
+      for (let i = 0; i < symbols.length; i += 5) {
+        const batch = symbols.slice(i, i + 5);
+        const values = await Promise.all(batch.map(async sym => {
+          try {
+            const analysis = await trAnalyzeTf(sym, tf, null, 600000);
+            const M = analysis && analysis.M;
+            if (!M || !Number.isFinite(M.D) || !Number.isFinite(M.pUp) || !Number.isFinite(M.p)) return null;
+            const side = M.D >= 0 ? 'LONG' : 'SHORT';
+            const confidence = side === 'LONG' ? M.pUp : 1 - M.pUp;
+            const directionalReturn = side === 'LONG' ? M.exp : Math.exp(-M.D) - 1;
+            const endValue = ML_RANK_CAPITAL * (1 + directionalReturn);
+            const score = confidence * 100 + Math.max(-30, Math.min(30, directionalReturn * 100)) * 0.3;
+            return {
+              sym, side, confidence, returnPct: directionalReturn,
+              endValue, price: M.p, score,
+              action: analysis.d && analysis.d.act ? analysis.d.act : 'Modell-Signal'
+            };
+          } catch (e) {
+            failed++;
+            return null;
+          }
+        }));
+        values.filter(Boolean).forEach(x => results.push(x));
+        completed += batch.length;
+        if (status) status.textContent = `${completed} / ${symbols.length} geprüft · ${results.length} auswertbare Resultate · ${failed} ohne Daten`;
+      }
+
+      results.sort((a, b) => b.score - a.score);
+      mlRankResults[mode] = results;
+      mlRankPage = 1;
+      if (status) status.textContent = `${results.length} Investments ausgewertet und absteigend gerankt · ${failed} Werte ohne ausreichende Kursdaten.`;
+      if (resultsEl) resultsEl.innerHTML = results.length ? mlRankRenderResults() : '<p class="text-xs text-amber-300">Keine ausreichenden Kursdaten erhalten. Bitte später erneut versuchen.</p>';
+    } catch (e) {
+      if (status) status.textContent = `Prüfung fehlgeschlagen: ${String(e && e.message || e)}`;
+    } finally {
+      mlRankBusy = false;
+    }
+  };
+
+  const mlRankOldRenderTraderWs = renderTraderWs;
+  renderTraderWs = function () {
+    let html = mlRankOldRenderTraderWs();
+    html += mlRankCard();
+    return html;
+  };
+})();
+</script>
+
 <script>
     const _showApp9 = showApp;
     showApp = function () { _showApp9(); try { const g = new URLSearchParams(location.search).get('go'); if (g && WS_DEF[g]) { history.replaceState(null, '', location.pathname); setTimeout(() => openWorkspace(g), 250); } } catch (e) { } };
